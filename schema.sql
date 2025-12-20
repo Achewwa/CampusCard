@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS unit (
 CREATE TABLE IF NOT EXISTS student (
     student_id varchar(20) NOT NULL comment '学号（主键）',
     name varchar(50) NOT NULL comment '姓名',
-    gender enum('M', 'F', 'U') NOT NULL DEFAULT 'U' comment '性别',
+    gender enum('M', 'F') NOT NULL comment '性别',
     phone varchar(30) NULL comment '电话',
     email varchar(100) NULL comment '邮箱',
     password_hash varchar(255) NOT NULL comment '密码哈希',
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS student (
 CREATE TABLE IF NOT EXISTS staff (
     staff_id varchar(20) NOT NULL comment '工号（主键）',
     name varchar(50) NOT NULL comment '姓名',
-    gender enum('M', 'F', 'U') NOT NULL DEFAULT 'U' comment '性别',
+    gender enum('M', 'F') NOT NULL comment '性别',
     id_number varchar(30) NOT NULL UNIQUE comment '身份证号',
     phone varchar(30) NULL comment '电话',
     email varchar(100) NULL comment '邮箱',
@@ -112,31 +112,136 @@ CREATE TABLE IF NOT EXISTS access_point (
   CONSTRAINT fk_ap_unit     FOREIGN KEY (unit_id) REFERENCES unit(unit_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-/* 门禁通行记录（事件表） */
+-- =========================
+-- 拒绝规则表：access_rule
+--   仅用于拒绝解释/判定依据：
+--     A) 卡状态非 active（全局）
+--     B) 门禁点黑名单
+--     C) 不在允许时段（按身份/单位/性别/方向/门禁点定义允许时间段）
+-- =========================
+
+-- =========================
+-- 1) access_rule
+-- =========================
+CREATE TABLE IF NOT EXISTS access_rule (
+    rule_id         BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    rule_type       ENUM('CARD_STATUS', 'BLACKLIST', 'TIME_WINDOW', 'DEFAULT_DENY') NOT NULL COMMENT '规则类型：卡状态/黑名单/允许时段/默认拒绝',
+    enabled         TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否启用',
+
+    rule_name       VARCHAR(100) NOT NULL COMMENT '规则名称（便于管理员识别）',
+    created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    -- Scope: access point (CARD_STATUS may be global => NULL)
+    access_point_id INT NULL COMMENT '门禁点编号（全局规则可为空）',
+    -- BLACKLIST target
+    card_id         VARCHAR(30) NULL COMMENT '黑名单规则对应的卡片编号',
+    -- TIME_WINDOW match dimensions
+    person_type     ENUM('STUDENT', 'STAFF', 'ALL') NULL COMMENT '适用身份（TIME_WINDOW 使用）',
+    unit_id         INT NULL COMMENT '适用单位（NULL 表示 ALL；TIME_WINDOW 使用）',
+    gender          ENUM('M', 'F', 'ALL') NULL COMMENT '适用性别（TIME_WINDOW 使用）',
+    direction       ENUM('IN', 'OUT', 'BOTH') NULL COMMENT '适用进出方向（TIME_WINDOW 使用）',
+    -- TIME_WINDOW allow schedule definition
+    start_time      TIME NULL COMMENT '允许开始时间（TIME_WINDOW 使用）',
+    end_time        TIME NULL COMMENT '允许结束时间（TIME_WINDOW 使用，可跨日）',
+    days_mask       TINYINT UNSIGNED NULL COMMENT '允许星期掩码：bit0=Mon ... bit6=Sun（TIME_WINDOW 使用）',
+    CONSTRAINT fk_ar_point FOREIGN KEY (access_point_id) REFERENCES access_point(access_point_id),
+    CONSTRAINT fk_ar_unit  FOREIGN KEY (unit_id) REFERENCES unit(unit_id),
+    -- CARD_STATUS: strictly global deny rule
+    CONSTRAINT chk_ar_card_status_fields CHECK (
+        rule_type <> 'CARD_STATUS'
+        OR (access_point_id IS NULL AND card_id IS NULL
+            AND person_type IS NULL AND unit_id IS NULL AND gender IS NULL AND direction IS NULL
+            AND start_time IS NULL AND end_time IS NULL AND days_mask IS NULL)
+    ),
+    -- BLACKLIST: deny rule binds to (access_point_id, card_id)
+    CONSTRAINT chk_ar_blacklist_fields CHECK (
+        rule_type <> 'BLACKLIST'
+        OR (access_point_id IS NOT NULL AND card_id IS NOT NULL
+            AND person_type IS NULL AND unit_id IS NULL AND gender IS NULL AND direction IS NULL
+            AND start_time IS NULL AND end_time IS NULL AND days_mask IS NULL)
+    ),
+    -- TIME_WINDOW: allow-window rule binds to a point + match dims + schedule
+    CONSTRAINT chk_ar_time_window_fields CHECK (
+        rule_type <> 'TIME_WINDOW'
+        OR (access_point_id IS NOT NULL
+            AND person_type IS NOT NULL AND gender IS NOT NULL AND direction IS NOT NULL
+            AND start_time IS NOT NULL AND end_time IS NOT NULL AND days_mask IS NOT NULL
+            AND card_id IS NULL)
+    ),
+    -- DEFAULT_DENY: per-point deny anchor for NO_APPLICABLE_RULE (no extra dims)
+    CONSTRAINT chk_ar_default_deny_fields CHECK (
+        rule_type <> 'DEFAULT_DENY'
+        OR (access_point_id IS NOT NULL AND card_id IS NULL
+            AND person_type IS NULL AND unit_id IS NULL AND gender IS NULL AND direction IS NULL
+            AND start_time IS NULL AND end_time IS NULL AND days_mask IS NULL)
+    ),
+    CONSTRAINT chk_ar_days_mask CHECK (
+        days_mask IS NULL OR (days_mask BETWEEN 1 AND 127)
+    )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- Indexes
+CREATE INDEX idx_ar_point_type_enabled
+    ON access_rule(access_point_id, rule_type, enabled);
+
+CREATE INDEX idx_ar_blacklist_lookup
+    ON access_rule(access_point_id, card_id, enabled);
+
+CREATE INDEX idx_ar_time_window_lookup
+    ON access_rule(access_point_id, person_type, unit_id, gender, direction, enabled);
+
+CREATE INDEX idx_ar_default_deny_lookup
+    ON access_rule(access_point_id, rule_type, enabled);
+
+
+
+-- =========================
+-- 2) access_event
+-- =========================
 CREATE TABLE IF NOT EXISTS access_event (
     access_event_id  BIGINT AUTO_INCREMENT PRIMARY KEY,
+
     card_id          VARCHAR(30) NOT NULL COMMENT '卡片编号',
     access_point_id  INT NOT NULL COMMENT '门禁点编号',
     event_time       DATETIME NOT NULL COMMENT '通行时间',
     direction        ENUM('IN', 'OUT') NOT NULL COMMENT '进出方向',
-    result           ENUM('SUCCESS', 'DENIED') NOT NULL COMMENT '通行结果',
-    deny_reason      ENUM('CARD_STATUS','NO_GRANT','GENDER','UNIT','TIME','OTHER') NULL COMMENT '拒绝原因（仅在拒绝时填写）',
+
+    decision         ENUM('ALLOW', 'DENY') NOT NULL COMMENT '判定结果',
+
+    deny_reason_code ENUM(
+        'CARD_STATUS_INVALID',
+        'BLACKLISTED',
+        'NO_APPLICABLE_RULE',
+        'OUT_OF_SCHEDULE'
+    ) NULL COMMENT '拒绝原因码（仅在拒绝时填写）',
+
+    rule_id          BIGINT NULL COMMENT '命中的规则编号（仅在拒绝时填写）',
 
     CONSTRAINT fk_ae_card  FOREIGN KEY (card_id) REFERENCES card(card_id),
     CONSTRAINT fk_ae_point FOREIGN KEY (access_point_id) REFERENCES access_point(access_point_id),
-    -- R1: SUCCESS => deny_reason 必须为 NULL
-    -- R2: DENIED  => deny_reason 必须非 NULL
-    CONSTRAINT chk_access_event_result_reason
-      CHECK (
-        (result = 'SUCCESS' AND deny_reason IS NULL) OR
-        (result = 'DENIED'  AND deny_reason IS NOT NULL)
-      )
+    CONSTRAINT fk_ae_rule  FOREIGN KEY (rule_id) REFERENCES access_rule(rule_id),
+
+    CONSTRAINT chk_ae_decision_rule_reason CHECK (
+        (decision = 'ALLOW' AND deny_reason_code IS NULL AND rule_id IS NULL) OR
+        (decision = 'DENY'  AND deny_reason_code IS NOT NULL AND rule_id IS NOT NULL)
+    )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-/* 备选索引 */
--- CREATE INDEX idx_ae_card_time  ON access_event(card_id, event_time);
--- CREATE INDEX idx_ae_point_time ON access_event(access_point_id, event_time);
--- CREATE INDEX idx_ae_time       ON access_event(event_time);
+
+-- Indexes
+CREATE INDEX idx_ae_point_time
+    ON access_event(access_point_id, event_time);
+
+CREATE INDEX idx_ae_card_time
+    ON access_event(card_id, event_time);
+
+CREATE INDEX idx_ae_decision_reason_time
+    ON access_event(decision, deny_reason_code, event_time);
+
+CREATE INDEX idx_ae_rule_time
+    ON access_event(rule_id, event_time);
 
 /* 消费/充值流水（统一表） */
 CREATE TABLE IF NOT EXISTS txn (
@@ -164,10 +269,10 @@ CREATE TABLE IF NOT EXISTS txn (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 推荐索引：按卡查账单、按时间范围统计、按商户统计
--- CREATE INDEX idx_txn_card_time     ON txn(card_id, txn_time);
--- CREATE INDEX idx_txn_time          ON txn(txn_time);
--- CREATE INDEX idx_txn_merchant_time ON txn(merchant_id, txn_time);
--- CREATE INDEX idx_txn_type_time     ON txn(txn_type, txn_time);
+CREATE INDEX idx_txn_card_time     ON txn(card_id, txn_time);
+CREATE INDEX idx_txn_time          ON txn(txn_time);
+CREATE INDEX idx_txn_merchant_time ON txn(merchant_id, txn_time);
+CREATE INDEX idx_txn_type_time     ON txn(txn_type, txn_time);
 
 /* 触发器（消费不能超过校园卡余额）*/
 DROP TRIGGER IF EXISTS trg_txn_before_insert;
@@ -339,6 +444,3 @@ BEGIN
 END$$
 
 DELIMITER ;
-
-CREATE INDEX idx_txn_card_type_time ON txn(card_id, txn_type, txn_time);
-CREATE INDEX idx_ae_card_result_time ON access_event(card_id, result, event_time);
