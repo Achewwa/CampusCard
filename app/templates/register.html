@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>注册 - 校园卡系统</title>
+  <style>
+    body { background: #fafafa; }
+    .box { max-width: 920px; margin: 28px auto; padding: 16px; }
+    .card { border: 1px solid #eee; border-radius: 12px; padding: 16px; background: #fff; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; font-size: 13px; line-height: 1.5; }
+    label { display: inline-block; width: 140px; }
+    input, select { padding: 8px 10px; width: 360px; box-sizing: border-box; }
+    .btn { padding: 8px 12px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+
+    .inline { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .inline label { width: auto; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2 style='margin: 0 0 10px;'>注册</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class='card'>
+      <div class='row muted'>学生/教职工可自助注册；用户名为学号/工号。单位为必选。</div>
+
+      <form method='post' action='/register'>
+        <div class='row'>
+          <label>身份：</label>
+          <span class='inline'>
+            <label><input type='radio' name='role' value='STUDENT' {% if form.get('role', 'STUDENT') != 'STAFF' %}checked{% endif %}> 学生</label>
+            <label><input type='radio' name='role' value='STAFF' {% if form.get('role') == 'STAFF' %}checked{% endif %}> 教职工</label>
+          </span>
+        </div>
+
+        <div class='row'>
+          <label>学号/工号：</label>
+          <input name='user_id' required value='{{ form.get("user_id", "") }}' placeholder='例如 2300000111 或 T0012'>
+        </div>
+
+        <div class='row'>
+          <label>姓名：</label>
+          <input name='name' required value='{{ form.get("name", "") }}' placeholder='请输入真实姓名'>
+        </div>
+
+        <div class='row'>
+          <label>性别：</label>
+          <span class='inline'>
+            <label><input type='radio' name='gender' value='M' {% if form.get('gender', 'M') == 'M' %}checked{% endif %}> M</label>
+            <label><input type='radio' name='gender' value='F' {% if form.get('gender') == 'F' %}checked{% endif %}> F</label>
+          </span>
+        </div>
+
+        <div class='row'>
+          <label>单位：</label>
+          <select name='unit_id' required>
+            <option value=''>请选择单位</option>
+            {% for u in units %}
+              <option value='{{ u.unit_id }}' {% if form.get('unit_id') and form.get('unit_id')|int == u.unit_id %}selected{% endif %}>
+                {{ u.unit_name }}（{{ u.unit_id }}）
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class='row'>
+          <label>电话（可选）：</label>
+          <input name='phone' value='{{ form.get("phone", "") }}'>
+        </div>
+
+        <div class='row'>
+          <label>邮箱（可选）：</label>
+          <input name='email' value='{{ form.get("email", "") }}'>
+        </div>
+
+        <!-- 学生：年级必填 -->
+        <div class='row' id='student-grade-row'>
+          <label>年级（学生必填）：</label>
+          <input name='grade' value='{{ form.get("grade", "") }}' placeholder='例如 2023'>
+        </div>
+
+        <!-- 教职工：身份证号必填 -->
+        <div class='row' id='staff-id-row'>
+          <label>身份证号（教职工必填）：</label>
+          <input name='id_number' value='{{ form.get("id_number", "") }}' placeholder=''>
+        </div>
+
+        <div class='row'>
+          <label>密码：</label>
+          <input name='password' type='password' required>
+        </div>
+
+        <div class='row'>
+          <label>确认密码：</label>
+          <input name='password2' type='password' required>
+        </div>
+
+        <div class='actions'>
+          <button class='btn' type='submit'>注册</button>
+          <a class='btn' href='/login'>返回登录</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function toggleRoleFields() {
+      var role = document.querySelector('input[name="role"]:checked').value;
+      var sRow = document.getElementById('student-grade-row');
+      var tRow = document.getElementById('staff-id-row');
+      if (role === 'STUDENT') {
+        sRow.style.display = 'block';
+        tRow.style.display = 'none';
+      } else {
+        sRow.style.display = 'none';
+        tRow.style.display = 'block';
+      }
+    }
+    document.querySelectorAll('input[name="role"]').forEach(function (el) {
+      el.addEventListener('change', toggleRoleFields);
+    });
+    toggleRoleFields();
+  </script>
+</body>
+</html>

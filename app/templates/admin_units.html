@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>学院/单位管理</title>
+  <style>
+    .box { max-width: 980px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    label { display: inline-block; width: 120px; }
+    input, select { padding: 6px 8px; width: 280px; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #eee; padding: 8px; vertical-align: top; }
+    th { background: #fafafa; text-align: left; }
+    .cell-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .small { width: 220px; }
+    .danger { border-color: #f3b1b1; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>学院/单位管理</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class='row muted'>支持新增 / 修改 / 删除单位。若单位被学生、教职工或门禁等引用，将禁止删除。</div>
+
+    <h3>新增单位</h3>
+    <form method='post' action='/admin/units/create'>
+      <div class='row'>
+        <label for='unit_name'>单位名称：</label>
+        <input id='unit_name' name='unit_name' required placeholder='例如：计算机学院'>
+      </div>
+      <div class='row actions'>
+        <button class='btn' type='submit'>新增</button>
+      </div>
+    </form>
+
+    <h3>单位列表</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style='width: 80px;'>ID</th>
+          <th>单位名称</th>
+          <th style='width: 260px;'>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in units %}
+        <tr>
+          <td>{{ u.unit_id }}</td>
+          <td>
+            <form method='post' action='/admin/units/{{ u.unit_id }}/update'>
+              <input class='small' name='unit_name' value='{{ u.unit_name }}' required>
+              <button class='btn' type='submit'>保存</button>
+            </form>
+          </td>
+          <td>
+            <div class='cell-actions'>
+              <form method='post' action='/admin/units/{{ u.unit_id }}/delete'
+                    onsubmit='return confirm("确认删除该单位？若存在引用将删除失败。");'>
+                <button class='btn danger' type='submit'>删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class='row actions' style='margin-top: 14px;'>
+      <a class='btn' href='/admin'>返回控制台</a>
+    </div>
+  </div>
+</body>
+</html>

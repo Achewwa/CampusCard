@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>卡片管理</title>
+  <style>
+    .box { max-width: 1200px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, select { padding: 6px 8px; }
+    .pager { margin-top: 12px; display: flex; gap: 10px; align-items: center; }
+    .right { margin-left: auto; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+
+    .op-cell { display: flex; gap: 6px; justify-content: center; }
+    .op-form { margin: 0; }
+    select { padding: 6px 8px; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>卡片管理</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form class='row actions' method='get' action='/admin/cards'>
+      <label for='status'>状态：</label>
+      <select id='status' name='status'>
+        <option value='' {% if not q_status %}selected{% endif %}>全部</option>
+        <option value='ACTIVE' {% if q_status == 'ACTIVE' %}selected{% endif %}>ACTIVE</option>
+        <option value='FROZEN' {% if q_status == 'FROZEN' %}selected{% endif %}>FROZEN</option>
+        <option value='LOST' {% if q_status == 'LOST' %}selected{% endif %}>LOST</option>
+      </select>
+
+      <label for='bound'>绑定：</label>
+      <select id='bound' name='bound'>
+        <option value='' {% if not q_bound %}selected{% endif %}>全部</option>
+        <option value='1' {% if q_bound == '1' %}selected{% endif %}>已绑定</option>
+        <option value='0' {% if q_bound == '0' %}selected{% endif %}>未绑定</option>
+      </select>
+
+      <label for='kw'>卡号：</label>
+      <input id='kw' name='kw' value='{{ q_kw }}' placeholder='card_id 精确'>
+
+      <button class='btn' type='submit'>查询</button>
+
+      <span class='right'>
+        <a class='btn' href='/admin'>返回控制台</a>
+        <a class='btn' href='/'>返回主页</a>
+      </span>
+    </form>
+
+    <div class='row actions'>
+      <a class='btn' href='/admin/cards/issue'>发卡 / 换卡</a>
+    </div>
+
+    <div class='row muted'>
+      总记录数：{{ total }}；每页 {{ per_page }} 条；第 {{ page }} 页 / 共 {{ total_pages }} 页
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>卡号</th>
+          <th>开户时间</th>
+          <th>钱包余额</th>
+          <th>补贴余额</th>
+          <th>绑定对象</th>
+          <th>状态修改</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{{ r.card_id }}</td>
+            <td>{{ r.open_time }}</td>
+            <td>{{ r.wallet_balance }}</td>
+            <td>{{ r.subsidy_balance }}</td>
+            <td>
+              {% if r.bound_role == 'STUDENT' %}
+                学生：{{ r.bound_name }}（{{ r.bound_id }}）
+              {% elif r.bound_role == 'STAFF' %}
+                教职工：{{ r.bound_name }}（{{ r.bound_id }}）
+              {% else %}
+                <span class='muted'>未绑定</span>
+              {% endif %}
+            </td>
+            <td>
+            <form method='post' action='/admin/cards/{{ r.card_id }}/status' class='op-form'>
+                <input type='hidden' name='next' value='{{ request.full_path }}'>
+                <select name='status' onchange='this.form.submit()'>
+                <option value='ACTIVE' {% if r.status == 'ACTIVE' %}selected{% endif %}>ACTIVE</option>
+                <option value='FROZEN' {% if r.status == 'FROZEN' %}selected{% endif %}>FROZEN</option>
+                <option value='LOST' {% if r.status == 'LOST' %}selected{% endif %}>LOST</option>
+                </select>
+            </form>
+            </td>
+            <td>
+            {% if r.bound_id %}
+                <form method='post' action='/admin/cards/{{ r.card_id }}/unbind' class='op-form' style='display:inline-block;'>
+                <input type='hidden' name='next' value='{{ request.full_path }}'>
+                <input type='hidden' name='freeze' value='1'>
+                <button class='btn' type='submit' onclick='return confirm("确认解绑该卡？解绑后用户端将无法通过学号/工号查询到该卡。")'>
+                    解绑
+                </button>
+                </form>
+            {% else %}
+                <span class='muted'>—</span>
+            {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        {% if not rows %}
+          <tr><td colspan='7' class='muted'>无数据</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    {% if total_pages > 1 %}
+      <div class='pager'>
+        <form method='get' action='/admin/cards'>
+          {% if q_status %}<input type='hidden' name='status' value='{{ q_status }}'>{% endif %}
+          {% if q_bound %}<input type='hidden' name='bound' value='{{ q_bound }}'>{% endif %}
+          {% if q_kw %}<input type='hidden' name='kw' value='{{ q_kw }}'>{% endif %}
+          <input type='hidden' name='page' value='{{ page - 1 }}'>
+          <button class='btn' type='submit' {% if page <= 1 %}disabled{% endif %}>上一页</button>
+        </form>
+
+        <form method='get' action='/admin/cards'>
+          {% if q_status %}<input type='hidden' name='status' value='{{ q_status }}'>{% endif %}
+          {% if q_bound %}<input type='hidden' name='bound' value='{{ q_bound }}'>{% endif %}
+          {% if q_kw %}<input type='hidden' name='kw' value='{{ q_kw }}'>{% endif %}
+          <input type='hidden' name='page' value='{{ page + 1 }}'>
+          <button class='btn' type='submit' {% if page >= total_pages %}disabled{% endif %}>下一页</button>
+        </form>
+
+        <span class='muted'>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>查询门禁记录</title>
+  <style>
+    .box { max-width: 1100px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, select { padding: 6px 8px; }
+    .pager { margin-top: 12px; display: flex; gap: 10px; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>门禁通行记录（仅成功通行）</h2>
+
+    <form class='row actions' method='get' action='/me/access-log'>
+      <label for='start'>开始：</label>
+      <input id='start' name='start' value='{{ request.args.get("start", "") }}' placeholder='YYYY-MM-DD'>
+
+      <label for='end'>结束：</label>
+      <input id='end' name='end' value='{{ request.args.get("end", "") }}' placeholder='YYYY-MM-DD'>
+
+      <label for='buildingSelect'>建筑：</label>
+        <select id='buildingSelect' name='building_id' style='width:160px;'>
+          <option value=''>全部建筑</option>
+          {% for b in buildings %}
+            <option value='{{ b.building_id }}'
+              {% if q_building_id == b.building_id %}selected{% endif %}>
+              {{ b.building_name }}
+            </option>
+          {% endfor %}
+        </select>
+
+      <label for='pointSelect'>门禁点：</label>
+        <select id='pointSelect' name='access_point_id' style='width:160px;'>
+          <option value=''>全部门禁点</option>
+          {% for p in points %}
+            <option value='{{ p.access_point_id }}'
+              {% if q_access_point_id == p.access_point_id %}selected{% endif %}>
+              {{ p.building_name }} - {{ p.point_name }}
+            </option>
+          {% endfor %}
+        </select>
+
+      <!-- 关键：点击查询才产生 do_query=1，并且带 q=1 进入“展示结果状态” -->
+      <input type='hidden' name='q' value='1'>
+      <button class='btn' type='submit' name='do_query' value='1'>查询</button>
+
+      <a class='btn' href='/'>返回主页</a>
+    </form>
+
+    <div class='row muted'>
+      {% if total is defined %}
+        总记录数：{{ total }}；每页 {{ per_page }} 条；当前第 {{ page }} 页 / 共 {{ total_pages }} 页
+      {% endif %}
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>建筑</th>
+          <th>门禁点</th>
+          <th>方向</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in logs %}
+          <tr>
+            <td>{{ r.event_time }}</td>
+            <td>{{ r.building_name }}</td>
+            <td>{{ r.point_name }}</td>
+            <td>{{ r.direction }}</td>
+          </tr>
+        {% endfor %}
+        {% if logs is defined and (not logs) %}
+          <tr><td colspan='4' class='muted'>无数据</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    {% if total_pages is defined and total_pages > 1 %}
+      <div class='pager'>
+        <!-- 上一页：不带 do_query，避免写日志；带 q=1 保持结果状态 -->
+        <form method='get' action='/me/access-log'>
+          {% for k, v in request.args.items() %}
+            {% if k != 'page' and k != 'do_query' %}
+              <input type='hidden' name='{{ k }}' value='{{ v }}'>
+            {% endif %}
+          {% endfor %}
+          <input type='hidden' name='q' value='1'>
+          <input type='hidden' name='page' value='{{ page - 1 }}'>
+          <button class='btn' type='submit' {% if page <= 1 %}disabled{% endif %}>上一页</button>
+        </form>
+
+        <!-- 下一页 -->
+        <form method='get' action='/me/access-log'>
+          {% for k, v in request.args.items() %}
+            {% if k != 'page' and k != 'do_query' %}
+              <input type='hidden' name='{{ k }}' value='{{ v }}'>
+            {% endif %}
+          {% endfor %}
+          <input type='hidden' name='q' value='1'>
+          <input type='hidden' name='page' value='{{ page + 1 }}'>
+          <button class='btn' type='submit' {% if page >= total_pages %}disabled{% endif %}>下一页</button>
+        </form>
+
+        <span class='muted'>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+      </div>
+    {% endif %}
+  </div>
+  <script>
+    (function() {
+    const buildingSelect = document.getElementById('buildingSelect');
+    const pointSelect = document.getElementById('pointSelect');
+
+    function setBuildingLocked(locked) {
+        buildingSelect.disabled = locked;
+    }
+
+    function clearOptions(selectEl, keepFirst=true) {
+        while (selectEl.options.length > (keepFirst ? 1 : 0)) {
+        selectEl.remove(selectEl.options.length - 1);
+        }
+    }
+
+    function addPointOptions(points) {
+        for (const p of points) {
+        const opt = document.createElement('option');
+        opt.value = String(p.access_point_id);
+        opt.textContent = `${p.building_name} - ${p.point_name}`;
+        pointSelect.appendChild(opt);
+        }
+    }
+
+    async function refreshPointsByBuilding(buildingId, keepSelectedPointId=null) {
+        const params = new URLSearchParams();
+        if (buildingId) params.set('building_id', buildingId);
+
+        const resp = await fetch(`/me/api/access-points?${params.toString()}`, { credentials: 'same-origin' });
+        if (!resp.ok) return;
+
+        const points = await resp.json();
+
+        const oldSelected = keepSelectedPointId || pointSelect.value;
+        clearOptions(pointSelect, true);
+        addPointOptions(points);
+
+        // 如果旧的门禁点仍存在，则保持选中；否则回到“全部”
+        if (oldSelected) {
+        const hasOld = Array.from(pointSelect.options).some(o => o.value === String(oldSelected));
+        pointSelect.value = hasOld ? String(oldSelected) : '';
+        } else {
+        pointSelect.value = '';
+        }
+    }
+
+    async function syncBuildingByPoint(accessPointId) {
+        const resp = await fetch(`/me/api/access-point?access_point_id=${encodeURIComponent(accessPointId)}`, { credentials: 'same-origin' });
+        if (!resp.ok) return;
+        const info = await resp.json();
+        if (!info || !info.building_id) return;
+
+        // 设置建筑为门禁点所属 building，并锁定
+        buildingSelect.value = String(info.building_id);
+        setBuildingLocked(true);
+
+        // 同时刷新门禁点列表（只保留该建筑下的点），并保持当前点选中
+        await refreshPointsByBuilding(String(info.building_id), String(accessPointId));
+        pointSelect.value = String(accessPointId);
+    }
+
+    // 事件：建筑改变 -> 立即刷新门禁点列表；如果当前点不为空，清掉点并解锁建筑
+    buildingSelect.addEventListener('change', async function() {
+        // 只要用户手动改建筑，就意味着“门禁点筛选”应被重置
+        //（否则可能出现点不属于该建筑）
+        setBuildingLocked(false);
+        pointSelect.value = '';
+        await refreshPointsByBuilding(buildingSelect.value);
+    });
+
+    // 事件：门禁点改变 -> 自动同步建筑并锁定
+    pointSelect.addEventListener('change', async function() {
+        const apId = pointSelect.value;
+        if (!apId) {
+        // 选择“全部门禁点”，解除建筑锁定，并根据当前建筑刷新点列表
+        setBuildingLocked(false);
+        await refreshPointsByBuilding(buildingSelect.value);
+        return;
+        }
+        await syncBuildingByPoint(apId);
+    });
+
+    // 页面初始化：如果已选中门禁点（来自 query 参数），自动同步建筑并锁定
+    const initPoint = pointSelect.value;
+    if (initPoint) {
+        syncBuildingByPoint(initPoint);
+    } else {
+        // 如果只选了建筑，确保点列表是对应建筑的（避免你初始 points 是全量）
+        const initBuilding = buildingSelect.value;
+        if (initBuilding) {
+        refreshPointsByBuilding(initBuilding);
+        }
+    }
+    })();
+    </script>
+</body>
+</html>

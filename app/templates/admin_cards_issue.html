@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>发卡 / 换卡</title>
+  <style>
+    .box { max-width: 800px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    label { display: inline-block; width: 120px; }
+    input, select { padding: 6px 8px; width: 280px; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 24px;
+      align-items: start;
+      margin-top: 12px;
+    }
+
+    .col-left .form-row {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin: 12px 0;
+    }
+
+    .col-left input,
+    .col-left select {
+      width: 100%;
+      max-width: 420px;
+      padding: 8px 10px;
+      box-sizing: border-box;
+    }
+
+    .col-right {
+      padding-top: 6px;
+    }
+
+    .col-right .quick-title {
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    #quickPick {
+      width: 100%;
+      max-width: 900px;
+      padding: 8px 10px;
+      box-sizing: border-box;
+    }
+
+    .muted {
+      color: #666;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 1100px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+      .col-left .form-row {
+        grid-template-columns: 120px 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>发卡 / 换卡</h2>
+    <div class='row muted'>
+      流程：创建新卡（默认 FROZEN）→ 绑定到用户 → 勾选立即激活则自动冻结旧 ACTIVE 卡并激活新卡。
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method='post' action='/admin/cards/issue'>
+      <div class='two-col'>
+        <!-- 左列：正常表单项 -->
+        <div class='col-left'>
+          <div class='form-row'>
+            <label for='role'>用户类型：</label>
+            <select id='role' name='role' required>
+              <option value=''>请选择</option>
+              <option value='STUDENT'>学生</option>
+              <option value='STAFF'>教职工</option>
+            </select>
+          </div>
+
+          <div class='form-row'>
+            <label for='user_id'>学号/工号：</label>
+            <input id='user_id' name='user_id' required>
+          </div>
+        </div>
+
+        <!-- 右列：快捷选择 -->
+        <div class='col-right'>
+          <div class='quick-title'>快捷选择：未绑定卡用户</div>
+          <select id='quickPick'>
+            <option value=''>（加载中…）</option>
+          </select>
+          <div class='muted'>选择后会自动填写用户类型与编号。</div>
+        </div>
+      </div>
+
+
+
+      <div class='row'>
+        <label for='card_id'>新卡卡号：</label>
+        <input id='card_id' name='card_id' required placeholder='card_id（长度<=30）'>
+      </div>
+
+      <div class='row'>
+        <label>立即激活：</label>
+        <input type='checkbox' name='activate_now' value='1' checked>
+        <span class='muted'>（勾选则新卡最终为 ACTIVE）</span>
+      </div>
+
+      <div class='row'>
+        <label>自动冻结旧卡：</label>
+        <input type='checkbox' name='freeze_old' value='1' checked>
+        <span class='muted'>（如用户已有 ACTIVE 卡，将其置为 FROZEN）</span>
+      </div>
+
+      <div class='row actions'>
+        <button class='btn' type='submit'>提交</button>
+        <a class='btn' href='/admin/cards'>返回卡片列表</a>
+        <a class='btn' href='/admin'>返回控制台</a>
+      </div>
+    </form>
+  </div>
+  <script>
+    (function() {
+      const roleSel = document.getElementById('role');
+      const userIdInput = document.getElementById('user_id');
+      const quickPick = document.getElementById('quickPick');
+      if (!roleSel || !userIdInput || !quickPick) return;
+
+      function setOptions(items) {
+        quickPick.innerHTML = '';
+        const opt0 = document.createElement('option');
+        opt0.value = '';
+        opt0.textContent = '（选择未绑定卡用户）';
+        quickPick.appendChild(opt0);
+
+        for (const it of items) {
+          const opt = document.createElement('option');
+          // value 编码 role|user_id
+          opt.value = `${it.role}|${it.user_id}`;
+          opt.textContent = `${it.role === 'STUDENT' ? '学生' : '教职工'}：${it.name}（${it.user_id}） - ${it.unit_name}`;
+          quickPick.appendChild(opt);
+        }
+      }
+
+      async function loadAll() {
+        quickPick.innerHTML = '<option value=\'\'>（加载中…）</option>';
+        try {
+          const resp = await fetch('/admin/api/users-without-cards?limit=80', { credentials: 'same-origin' });
+          if (!resp.ok) {
+            quickPick.innerHTML = '<option value=\'\'>（加载失败）</option>';
+            return;
+          }
+          const data = await resp.json();
+          const items = [];
+          for (const x of (data.students || [])) items.push(x);
+          for (const x of (data.staff || [])) items.push(x);
+
+          // 默认按 role 再按 user_id 排序，保持稳定
+          items.sort((a, b) => {
+            if (a.role !== b.role) return a.role < b.role ? -1 : 1;
+            return a.user_id < b.user_id ? -1 : (a.user_id > b.user_id ? 1 : 0);
+          });
+
+          setOptions(items);
+        } catch (e) {
+          quickPick.innerHTML = '<option value=\'\'>（加载失败）</option>';
+        }
+      }
+
+      quickPick.addEventListener('change', function() {
+        const v = quickPick.value;
+        if (!v) return;
+        const parts = v.split('|');
+        if (parts.length !== 2) return;
+
+        const pickedRole = parts[0];
+        const pickedId = parts[1];
+
+        roleSel.value = pickedRole;
+        userIdInput.value = pickedId;
+      });
+
+      // 页面初始化加载
+      loadAll();
+    })();
+    </script>
+</body>
+</html>

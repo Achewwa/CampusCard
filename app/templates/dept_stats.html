@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>部门统计</title>
+  <style>
+    .box { max-width: 1100px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .tabs a, .subtabs a { margin-right: 12px; }
+    .active { font-weight: bold; text-decoration: underline; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; }
+    .muted { color: #666; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pager a { margin-right: 10px; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>部门统计（按月）</h2>
+
+    <div class='row muted'>
+      本部门学生数量：{{ student_cnt }}
+    </div>
+
+    {% if err %}
+      <div class='row muted'>[error] {{ err }}</div>
+    {% endif %}
+
+    <!-- 一级 Tab：门禁 / 消费 -->
+    <div class='row tabs'>
+      <a class='{% if tab == "access" %}active{% endif %}'
+         href='{{ url_for("dept.dept_stats_page", tab="access", view=view, month=month, q=1) }}'>
+        门禁统计
+      </a>
+      <a class='{% if tab == "txn" %}active{% endif %}'
+         href='{{ url_for("dept.dept_stats_page", tab="txn", view=view, month=month, q=1) }}'>
+        消费统计
+      </a>
+    </div>
+
+    <!-- 二级视图：明细 / 汇总 -->
+    <div class='row subtabs'>
+      <a class='{% if view == "detail" %}active{% endif %}'
+         href='{{ url_for("dept.dept_stats_page", tab=tab, view="detail", month=month, q=1) }}'>
+        明细
+      </a>
+      <a class='{% if view == "stat" %}active{% endif %}'
+         href='{{ url_for("dept.dept_stats_page", tab=tab, view="stat", month=month, q=1) }}'>
+        汇总
+      </a>
+    </div>
+
+    <!-- 查询表单 -->
+    <form class='row actions' method='get' action='{{ url_for("dept.dept_stats_page") }}'>
+      <input type='hidden' name='tab' value='{{ tab }}'>
+      <input type='hidden' name='view' value='{{ view }}'>
+      <input type='hidden' name='q' value='1'>
+
+      <label for='month'>月份：</label>
+      <input id='month' name='month' value='{{ month }}' placeholder='YYYY-MM'>
+
+      <button class='btn' type='submit' name='do_query' value='1'>查询</button>
+
+      <a class='btn'
+         href='{{ url_for("dept.dept_export", tab=tab, month=month) }}'>
+        导出本 Tab（CSV）
+      </a>
+
+      <a class='btn' href='/'>返回主页</a>
+    </form>
+
+    <!-- ================= 门禁：明细 ================= -->
+    {% if tab == 'access' and view == 'detail' %}
+      <h3>门禁明细（成功通行）</h3>
+
+      {% if q %}
+        <div class='row muted'>
+          总记录数：{{ total }}；每页 {{ per_page }} 条；当前第 {{ page }} 页
+        </div>
+      {% endif %}
+
+      <table>
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>学号</th>
+            <th>姓名</th>
+            <th>建筑</th>
+            <th>门禁点</th>
+            <th>方向</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in access_detail_rows %}
+            <tr>
+              <td>{{ r.event_time }}</td>
+              <td>{{ r.student_id }}</td>
+              <td>{{ r.student_name }}</td>
+              <td>{{ r.building_name }}</td>
+              <td>{{ r.point_name }}</td>
+              <td>{{ r.direction }}</td>
+            </tr>
+          {% endfor %}
+          {% if q and not access_detail_rows %}
+            <tr><td colspan='6' class='muted'>无数据</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+
+      {% if q and total_pages > 1 %}
+        <div class='row pager'>
+          {% if page > 1 %}
+            <a href='{{ url_for("dept.dept_stats_page",
+                                 tab=tab, view=view, month=month, q=1, page=page-1) }}'>上一页</a>
+          {% endif %}
+          {% if page < total_pages %}
+            <a href='{{ url_for("dept.dept_stats_page",
+                                 tab=tab, view=view, month=month, q=1, page=page+1) }}'>下一页</a>
+          {% endif %}
+          <span class='muted'>共 {{ total_pages }} 页</span>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <!-- ================= 门禁：汇总 ================= -->
+    {% if tab == 'access' and view == 'stat' %}
+      <h3>门禁汇总（按建筑 / 门禁点 / 方向）</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>建筑</th>
+            <th>门禁点</th>
+            <th>方向</th>
+            <th>次数</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in access_stat_rows %}
+            <tr>
+              <td>{{ r.building_name }}</td>
+              <td>{{ r.point_name }}</td>
+              <td>{{ r.direction }}</td>
+              <td>{{ r.cnt }}</td>
+            </tr>
+          {% endfor %}
+          {% if q and not access_stat_rows %}
+            <tr><td colspan='4' class='muted'>无数据</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    {% endif %}
+
+    <!-- ================= 消费：明细 ================= -->
+    {% if tab == 'txn' and view == 'detail' %}
+      <h3>消费 / 充值明细</h3>
+
+      {% if q %}
+        <div class='row muted'>
+          总记录数：{{ total }}；每页 {{ per_page }} 条；当前第 {{ page }} 页
+        </div>
+      {% endif %}
+
+      <table>
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>学号</th>
+            <th>姓名</th>
+            <th>类型</th>
+            <th>商户</th>
+            <th>金额</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in txn_detail_rows %}
+            <tr>
+              <td>{{ r.txn_time }}</td>
+              <td>{{ r.student_id }}</td>
+              <td>{{ r.student_name }}</td>
+              <td>{{ r.txn_type }}</td>
+              <td>{{ r.merchant_name }}</td>
+              <td>{{ r.amount }}</td>
+            </tr>
+          {% endfor %}
+          {% if q and not txn_detail_rows %}
+            <tr><td colspan='6' class='muted'>无数据</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+
+      {% if q and total_pages > 1 %}
+        <div class='row pager'>
+          {% if page > 1 %}
+            <a href='{{ url_for("dept.dept_stats_page",
+                                 tab=tab, view=view, month=month, q=1, page=page-1) }}'>上一页</a>
+          {% endif %}
+          {% if page < total_pages %}
+            <a href='{{ url_for("dept.dept_stats_page",
+                                 tab=tab, view=view, month=month, q=1, page=page+1) }}'>下一页</a>
+          {% endif %}
+          <span class='muted'>共 {{ total_pages }} 页</span>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <!-- ================= 消费：汇总 ================= -->
+    {% if tab == 'txn' and view == 'stat' %}
+      <h3>消费汇总（按商户 / 类型）</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>类型</th>
+            <th>商户</th>
+            <th>笔数</th>
+            <th>金额合计</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in txn_stat_rows %}
+            <tr>
+              <td>{{ r.txn_type }}</td>
+              <td>{{ r.merchant_name }}</td>
+              <td>{{ r.cnt }}</td>
+              <td>{{ r.total_amount }}</td>
+            </tr>
+          {% endfor %}
+          {% if q and not txn_stat_rows %}
+            <tr><td colspan='4' class='muted'>无数据</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    {% endif %}
+
+  </div>
+</body>
+</html>

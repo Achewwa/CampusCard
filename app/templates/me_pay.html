@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>模拟消费</title>
+  <style>
+    body { background: #fafafa; }
+    .box { max-width: 980px; margin: 24px auto; padding: 16px; }
+    .card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; font-size: 13px; }
+    .flash { margin: 10px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #ddd; }
+    .flash.error { background: #fff3f3; border-color: #f3b1b1; }
+    .flash.success { background: #f2fff2; border-color: #b7e3b7; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #eee; padding: 8px; }
+    th { background: #fafafa; font-weight: 500; font-size: 13px; }
+
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+<div class='box'>
+  <h2>模拟消费</h2>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for c, m in messages %}
+      <div class='flash {{ c }}'>{{ m }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <div class='card'>
+    <div class='row muted'>
+      卡号：{{ card.card_id if card else '无 ACTIVE 卡' }}
+    </div>
+    <div class='row muted'>
+      今日累计消费 <strong>{{ '%.2f'|format(today_sum) }}</strong> 元，
+      当前余额 <strong>{{ '%.2f'|format(card.wallet_balance if card else 0) }}</strong> 元
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>商户</th>
+          <th>固定消费金额（元）</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in merchants %}
+        <tr>
+          <td>{{ m.merchant_name }}</td>
+          <td>{{ '%.2f'|format(m.default_fee) }}</td>
+          <td>
+            <form method='post' action='/me/pay'>
+              <input type='hidden' name='merchant_id' value='{{ m.merchant_id }}'>
+              <button class='btn' type='submit'>消费</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class='actions' style='margin-top:12px;'>
+      <a class='btn' href='/'>返回主页</a>
+      <a class='btn' href='/me/recharge'>去充值</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

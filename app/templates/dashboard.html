@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>主页</title>
+  <style>
+    body { background: #fafafa; }
+    .box { max-width: 980px; margin: 24px auto; padding: 16px; }
+    .card { border: 1px solid #eee; border-radius: 12px; padding: 16px; background: #fff; margin: 12px 0; }
+    .row { margin: 8px 0; }
+    .muted { color: #666; font-size: 13px; line-height: 1.5; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+    .grid > .card { margin: 0; min-width: 0; }
+
+    .kvs { display: grid; grid-template-columns: 110px 1fr; row-gap: 8px; column-gap: 10px; }
+    .k { color: #666; }
+    .v { color: #111; }
+
+    ul { margin: 8px 0 0; padding-left: 18px; }
+    li { margin: 6px 0; }
+
+    a { color: #0b57d0; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .btn { padding: 8px 12px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+
+    .tag { display: inline-block; padding: 2px 8px; border: 1px solid #eee; border-radius: 999px; background: #fafafa; font-size: 12px; color: #444; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2 style='margin: 0 0 10px;'>主页</h2>
+
+    {% set role_map = {'STUDENT': '学生', 'STAFF': '教职工', 'ADMIN': '系统管理员'} %}
+    {% set role_cn = role_map.get(role, role) %}
+
+    <div class='card'>
+      <div class='row muted'>欢迎使用校园卡系统。</div>
+
+      <div class='kvs' style='margin-top: 10px;'>
+        <div class='k'>身份</div>
+        <div class='v'>
+          {{ role_cn }}
+          <span class='tag' style='margin-left: 8px;'>{{ role }}</span>
+        </div>
+
+        <div class='k'>用户</div>
+        <div class='v'>{{ display_name }}（{{ user_id }}）</div>
+
+        <div class='k'>单位</div>
+        <div class='v'>
+          {% if unit_name %}
+            {{ unit_name }}
+          {% else %}
+            未知单位
+          {% endif %}
+        </div>
+      </div>
+
+      <form method='post' action='/logout' class='actions'>
+        <button class='btn' type='submit'>退出登录</button>
+      </form>
+    </div>
+
+    <div class='grid'>
+      {% if role in ['STUDENT', 'STAFF'] %}
+        <div class='card'>
+          <h3 style='margin: 0 0 8px;'>个人功能</h3>
+          <div class='row muted'>面向学生与教职工的个人业务查询与信息维护。</div>
+          <ul>
+            <li><a href='/me/balance'>查询余额</a></li>
+            <li><a href='/me/txns'>查询流水</a></li>
+            <li><a href='/me/access-log'>查询门禁记录</a></li>
+            <li><a href='/me/profile'>修改个人信息</a></li>
+          </ul>
+        </div>
+      {% endif %}
+
+      {% if role == 'STAFF' %}
+        <div class='card'>
+          <h3 style='margin: 0 0 8px;'>部门功能</h3>
+          <div class='row muted'>面向教职工的学院范围统计与学生卡状态管理。</div>
+          <ul>
+            <li><a href='/dept/stats'>部门统计（门禁/消费）</a></li>
+            <li><a href='/dept/card-status'>学生卡片状态修改</a></li>
+          </ul>
+        </div>
+      {% endif %}
+
+      {% if role == 'ADMIN' %}
+        <div class='card'>
+          <h3 style='margin: 0 0 8px;'>管理员功能</h3>
+          <div class='row muted'>进入控制台进行人员、卡片、单位、门禁、商户与查询等管理。</div>
+          <ul>
+            <li><a href='/admin'>进入管理员控制台</a></li>
+          </ul>
+        </div>
+      {% endif %}
+
+      {% if role in ['STUDENT', 'STAFF'] %}
+        <div class='card'>
+          <h3 style='margin: 0 0 8px;'>模拟功能</h3>
+          <div class='row muted'>用于演示与测试：在数据库中插入一条模拟消费或模拟通行记录。</div>
+          <ul>
+            <li><a href='/me/pay'>模拟消费</a></li>
+            <li><a href='/me/recharge'>模拟充值</a></li>
+            <li><a href='/me/access'>模拟通行</a></li>
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>

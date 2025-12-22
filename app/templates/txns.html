@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>查询流水</title>
+  <style>
+    .box { max-width: 1100px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, select { padding: 6px 8px; }
+    .pager { margin-top: 12px; display: flex; gap: 10px; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>消费 / 充值流水</h2>
+
+    <form class='row actions' method='get' action='/me/txns'>
+      <label for='txn_type'>类型：</label>
+      <select id='txn_type' name='txn_type'>
+        <option value='' {% if not request.args.get('txn_type') %}selected{% endif %}>全部</option>
+        <option value='PAY' {% if request.args.get('txn_type') == 'PAY' %}selected{% endif %}>消费</option>
+        <option value='RECHARGE' {% if request.args.get('txn_type') == 'RECHARGE' %}selected{% endif %}>充值</option>
+      </select>
+
+      <label for='start'>开始：</label>
+      <input id='start' name='start' value='{{ request.args.get("start", "") }}' placeholder='YYYY-MM-DD'>
+
+      <label for='end'>结束：</label>
+      <input id='end' name='end' value='{{ request.args.get("end", "") }}' placeholder='YYYY-MM-DD'>
+
+      <button class='btn' type='submit'>查询</button>
+      <a class='btn' href='/'>返回主页</a>
+    </form>
+
+    <div class='row muted'>
+      {% if total is defined %}
+        总记录数：{{ total }}；每页 {{ per_page }} 条；当前第 {{ page }} 页 / 共 {{ total_pages }} 页
+      {% endif %}
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>类型</th>
+          <th>商户</th>
+          <th>金额</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in txns %}
+          <tr>
+            <td>{{ r.txn_time }}</td>
+            <td>
+              {% if r.txn_type == 'PAY' %}消费{% elif r.txn_type == 'RECHARGE' %}充值{% else %}{{ r.txn_type }}{% endif %}
+            </td>
+            <td>{{ r.merchant_name }}</td>
+            <td>{{ r.amount }}</td>
+          </tr>
+        {% endfor %}
+        {% if rows is defined and (not rows) %}
+          <tr><td colspan='4' class='muted'>无数据</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    {% if total_pages is defined and total_pages > 1 %}
+      <div class='pager'>
+        <!-- 上一页 -->
+        <form method='get' action='/me/txns'>
+          {% for k, v in request.args.items() %}
+            {% if k != 'page' and k != 'limit' %}
+              <input type='hidden' name='{{ k }}' value='{{ v }}'>
+            {% endif %}
+          {% endfor %}
+          <input type='hidden' name='page' value='{{ page - 1 }}'>
+          <button class='btn' type='submit' {% if page <= 1 %}disabled{% endif %}>上一页</button>
+        </form>
+
+        <!-- 下一页 -->
+        <form method='get' action='/me/txns'>
+          {% for k, v in request.args.items() %}
+            {% if k != 'page' and k != 'limit' %}
+              <input type='hidden' name='{{ k }}' value='{{ v }}'>
+            {% endif %}
+          {% endfor %}
+          <input type='hidden' name='page' value='{{ page + 1 }}'>
+          <button class='btn' type='submit' {% if page >= total_pages %}disabled{% endif %}>下一页</button>
+        </form>
+
+        <span class='muted'>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>

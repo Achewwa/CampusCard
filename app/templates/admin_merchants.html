@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>商户管理</title>
+  <style>
+    .box { max-width: 1100px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    label { display: inline-block; width: 120px; }
+    input, select { padding: 6px 8px; width: 280px; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #eee; padding: 8px; vertical-align: top; }
+    th { background: #fafafa; text-align: left; }
+    .cell-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .small { width: 220px; }
+    .danger { border-color: #f3b1b1; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .panel { border: 1px solid #eee; border-radius: 8px; padding: 12px; }
+    .panel h3 { margin: 6px 0 10px; }
+    .wide { width: 360px; }
+    .code { width: 160px; }
+    .fee { width: 120px; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>商户管理</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class='row muted'>
+      本页包含：商户类型（merchant_type）与商户（merchant）。若类型/商户被业务流水引用，将禁止删除。
+    </div>
+
+    <div class='grid'>
+      <!-- 商户类型 -->
+      <div class='panel'>
+        <h3>商户类型</h3>
+
+        <form method='post' action='/admin/merchants/types/create'>
+          <div class='row'>
+            <label for='type_code'>类型编码：</label>
+            <input id='type_code' name='type_code' class='code' required placeholder='例如：FOOD'>
+          </div>
+          <div class='row'>
+            <label for='type_name'>类型名称：</label>
+            <input id='type_name' name='type_name' class='wide' required placeholder='例如：餐饮'>
+          </div>
+          <div class='row actions'>
+            <button class='btn' type='submit'>新增类型</button>
+          </div>
+        </form>
+
+        <table>
+          <thead>
+            <tr>
+              <th style='width: 120px;'>编码</th>
+              <th>名称</th>
+              <th style='width: 260px;'>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in types %}
+            <tr>
+              <td>{{ t.type_code }}</td>
+              <td>
+                <form method='post' action='/admin/merchants/types/{{ t.type_code }}/update'>
+                  <input class='small' name='type_name' value='{{ t.type_name }}' required>
+                  <button class='btn' type='submit'>保存</button>
+                </form>
+              </td>
+              <td>
+                <div class='cell-actions'>
+                  <form method='post' action='/admin/merchants/types/{{ t.type_code }}/delete'
+                        onsubmit='return confirm("确认删除该类型？若存在商户引用将删除失败。");'>
+                    <button class='btn danger' type='submit'>删除</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 商户 -->
+      <div class='panel'>
+        <h3>商户</h3>
+
+        <form method='post' action='/admin/merchants/create'>
+          <div class='row'>
+            <label for='merchant_name'>商户名称：</label>
+            <input id='merchant_name' name='merchant_name' class='wide' required placeholder='例如：一食堂一楼'>
+          </div>
+
+          <div class='row'>
+            <label for='merchant_type'>商户类型：</label>
+            <select id='merchant_type' name='merchant_type' required>
+              <option value='' selected disabled>请选择类型</option>
+              {% for t in types %}
+                <option value='{{ t.type_code }}'>{{ t.type_code }} - {{ t.type_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class='row'>
+            <label for='default_fee'>默认扣费：</label>
+            <input id='default_fee' name='default_fee' class='fee' required placeholder='例如：12.50'>
+          </div>
+
+          <div class='row actions'>
+            <button class='btn' type='submit'>新增商户</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <h3 style='margin-top: 18px;'>商户列表</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style='width: 90px;'>ID</th>
+          <th>商户名称</th>
+          <th style='width: 240px;'>类型</th>
+          <th style='width: 140px;'>默认扣费</th>
+          <th style='width: 320px;'>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in merchants %}
+        <tr>
+          <td>{{ m.merchant_id }}</td>
+          <td>{{ m.merchant_name }}</td>
+          <td>
+            {% if m.type_name is defined %}
+              {{ m.merchant_type }} - {{ m.type_name }}
+            {% else %}
+              {{ m.merchant_type }}
+            {% endif %}
+          </td>
+          <td>{{ m.default_fee }}</td>
+          <td>
+            <form method='post' action='/admin/merchants/{{ m.merchant_id }}/update'>
+              <div class='cell-actions'>
+                <input class='small' name='merchant_name' value='{{ m.merchant_name }}' required>
+
+                <select name='merchant_type' required>
+                  {% for t in types %}
+                    <option value='{{ t.type_code }}' {% if t.type_code == m.merchant_type %}selected{% endif %}>
+                      {{ t.type_code }} - {{ t.type_name }}
+                    </option>
+                  {% endfor %}
+                </select>
+
+                <input class='fee' name='default_fee' value='{{ m.default_fee }}' required>
+                <button class='btn' type='submit'>保存</button>
+              </div>
+            </form>
+
+            <form method='post' action='/admin/merchants/{{ m.merchant_id }}/delete'
+                  onsubmit='return confirm("确认删除该商户？若存在业务流水引用将删除失败。");'
+                  style='margin-top: 8px;'>
+              <button class='btn danger' type='submit'>删除</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class='row actions' style='margin-top: 14px;'>
+      <a class='btn' href='/admin'>返回控制台</a>
+    </div>
+  </div>
+</body>
+</html>

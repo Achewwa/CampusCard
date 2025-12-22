@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>校园卡系统登录</title>
+  <style>
+    body { background: #fafafa; }
+    .box { max-width: 860px; margin: 36px auto; padding: 16px; }
+    .card { border: 1px solid #eee; border-radius: 12px; padding: 18px; background: #fff; }
+    .row { margin: 12px 0; }
+    .muted { color: #666; font-size: 13px; line-height: 1.5; }
+    label { display: inline-block; width: 100px; }
+    input { padding: 8px 10px; width: 380px; box-sizing: border-box; }
+    .btn { padding: 8px 12px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+
+    .rolebox { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .rolebox label { width: auto; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2 style='margin: 0 0 10px;'>校园卡系统登录</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class='card'>
+      <div class='row muted'>学生/教职工使用学号/工号登录；管理员使用管理员用户名登录。</div>
+
+      <form method='post' action='/login'>
+        <div class='row'>
+          <label>身份：</label>
+          <span class='rolebox'>
+            <label><input type='radio' name='role' value='STUDENT' checked> 学生</label>
+            <label><input type='radio' name='role' value='STAFF'> 教职工</label>
+            <label><input type='radio' name='role' value='ADMIN'> 管理员</label>
+          </span>
+        </div>
+
+        <div class='row'>
+          <label>账号：</label>
+          <input name='username' placeholder='学号/工号/管理员用户名' required>
+        </div>
+
+        <div class='row'>
+          <label>密码：</label>
+          <input name='password' type='password' required>
+        </div>
+
+        <div class='actions'>
+          <button class='btn' type='submit'>登录</button>
+          <a class='btn' href='/register'>学生/教职工注册</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

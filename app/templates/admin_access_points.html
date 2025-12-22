@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>门禁点管理</title>
+  <style>
+    body { background: #fafafa; }
+    .box { max-width: 1180px; margin: 24px auto; padding: 16px; }
+
+    .row { margin: 10px 0; }
+    .muted { color: #666; font-size: 13px; line-height: 1.5; }
+
+    label { display: inline-block; width: 120px; }
+    input, select { padding: 6px 8px; width: 280px; box-sizing: border-box; }
+    input[type='time'] { width: 140px; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+
+    .panel { border: 1px solid #eee; border-radius: 10px; padding: 12px; background: #fff; }
+    .panel h3 { margin: 6px 0 10px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; background: #fff; }
+    th, td { border: 1px solid #eee; padding: 8px; vertical-align: top; }
+    th { background: #fafafa; text-align: left; font-weight: 500; }
+
+    .cell-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .small { width: 220px; }
+    .wide { width: 360px; }
+    .danger { border-color: #f3b1b1; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 14px; }
+    .tab {
+      display: inline-block;
+      padding: 8px 12px;
+      border: 1px solid #eee;
+      border-radius: 999px;
+      background: #fff;
+      text-decoration: none;
+      color: #111;
+      font-size: 13px;
+    }
+    .tab.active { border-color: #c9d7ff; background: #f4f7ff; }
+
+    /* Rules UI */
+    details.rule-point {
+      border: 1px solid #eee;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #fff;
+      margin: 10px 0;
+    }
+    details.rule-point > summary {
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+    }
+    .subcard {
+      border: 1px solid #eee;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #fafafa;
+      margin: 10px 0;
+    }
+    .subcard h4 { margin: 6px 0 10px; font-size: 14px; }
+    .rule-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .rule-form input, .rule-form select { width: auto; }
+    .rule-form .name { width: 220px; }
+    .rule-form .cardid { width: 220px; }
+    .rule-form .unit { width: 220px; }
+    .days { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .days label { width: auto; display: inline-flex; gap: 4px; align-items: center; }
+
+    .result-wrap { overflow-x: auto; border: 1px solid #eee; border-radius: 8px; background: #fff; }
+    .result-wrap table { margin-top: 0; width: max-content; min-width: 100%; }
+    .nowrap { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2 style='margin: 0 0 6px;'>门禁点管理</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class='tabs'>
+      <a class='tab {% if tab != "rules" %}active{% endif %}' href='/admin/access-points?tab=points'>建筑/门禁点</a>
+      <a class='tab {% if tab == "rules" %}active{% endif %}' href='/admin/access-points?tab=rules'>通行规则</a>
+      <a class='tab' href='/admin'>返回控制台</a>
+    </div>
+    <div class='row muted'>DEBUG tab={{ tab }}</div>
+    {% if tab != 'rules' %}
+      <!-- ========== 原来的“建筑/门禁点管理”界面（基本不改） ========== -->
+      <div class='row muted'>
+        本页包含：建筑管理（building）与门禁点管理（access_point）。
+        门禁点需要绑定建筑与管理单位；若门禁点已配置规则将禁止删除。
+      </div>
+
+      <div class='grid'>
+        <!-- 建筑管理 -->
+        <div class='panel'>
+          <h3>建筑管理</h3>
+
+          <form method='post' action='/admin/access-points/buildings/create'>
+            <div class='row'>
+              <label for='building_name'>建筑名称：</label>
+              <input id='building_name' name='building_name' class='wide' required placeholder='例如：一教 / 图书馆'>
+            </div>
+            <div class='row actions'>
+              <button class='btn' type='submit'>新增建筑</button>
+            </div>
+          </form>
+
+          <table>
+            <thead>
+              <tr>
+                <th style='width: 80px;'>ID</th>
+                <th>建筑名称</th>
+                <th style='width: 260px;'>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in buildings %}
+              <tr>
+                <td>{{ b.building_id }}</td>
+                <td>
+                  <form method='post' action='/admin/access-points/buildings/{{ b.building_id }}/update'>
+                    <input class='small' name='building_name' value='{{ b.building_name }}' required>
+                    <button class='btn' type='submit'>保存</button>
+                  </form>
+                </td>
+                <td>
+                  <div class='cell-actions'>
+                    <form method='post' action='/admin/access-points/buildings/{{ b.building_id }}/delete'
+                          onsubmit='return confirm("确认删除该建筑？若存在门禁点引用将删除失败。");'>
+                      <button class='btn danger' type='submit'>删除</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 门禁点管理 -->
+        <div class='panel'>
+          <h3>门禁点管理</h3>
+
+          <form method='post' action='/admin/access-points/create'>
+            <div class='row'>
+              <label for='ap_building_id'>建筑：</label>
+              <select id='ap_building_id' name='building_id' required>
+                <option value='' selected disabled>请选择建筑</option>
+                {% for b in buildings %}
+                  <option value='{{ b.building_id }}'>{{ b.building_id }} - {{ b.building_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class='row'>
+              <label for='ap_unit_id'>管理单位：</label>
+              <select id='ap_unit_id' name='unit_id' required>
+                <option value='' selected disabled>请选择单位</option>
+                {% for u in units %}
+                  <option value='{{ u.unit_id }}'>{{ u.unit_id }} - {{ u.unit_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class='row'>
+              <label for='point_name'>门禁点名称：</label>
+              <input id='point_name' name='point_name' class='wide' required placeholder='例如：东门闸机1'>
+            </div>
+
+            <div class='row actions'>
+              <button class='btn' type='submit'>新增门禁点</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <h3 style='margin-top: 18px;'>门禁点列表</h3>
+      <table>
+        <thead>
+          <tr>
+            <th style='width: 90px;'>门禁点ID</th>
+            <th style='width: 220px;'>建筑</th>
+            <th>门禁点名称</th>
+            <th style='width: 240px;'>管理单位</th>
+            <th style='width: 320px;'>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in points %}
+          <tr>
+            <td>{{ p.access_point_id }}</td>
+            <td>{{ p.building_id }} - {{ p.building_name }}</td>
+            <td>{{ p.point_name }}</td>
+            <td>{{ p.unit_id }} - {{ p.unit_name }}</td>
+            <td>
+              <form method='post' action='/admin/access-points/{{ p.access_point_id }}/update'>
+                <div class='cell-actions'>
+                  <select name='building_id' required>
+                    {% for b in buildings %}
+                      <option value='{{ b.building_id }}' {% if b.building_id == p.building_id %}selected{% endif %}>
+                        {{ b.building_id }} - {{ b.building_name }}
+                      </option>
+                    {% endfor %}
+                  </select>
+
+                  <select name='unit_id' required>
+                    {% for u in units %}
+                      <option value='{{ u.unit_id }}' {% if u.unit_id == p.unit_id %}selected{% endif %}>
+                        {{ u.unit_id }} - {{ u.unit_name }}
+                      </option>
+                    {% endfor %}
+                  </select>
+
+                  <input class='small' name='point_name' value='{{ p.point_name }}' required>
+                  <button class='btn' type='submit'>保存</button>
+                </div>
+              </form>
+
+              <form method='post' action='/admin/access-points/{{ p.access_point_id }}/delete'
+                    onsubmit='return confirm("确认删除该门禁点？若已配置门禁规则将删除失败。");'
+                    style='margin-top: 8px;'>
+                <button class='btn danger' type='submit'>删除</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% else %}
+      <!-- ========== 规则管理 Tab（不显示 DEFAULT_DENY / CARD_STATUS） ========== -->
+      <div class='row muted'>
+        本页仅维护两类规则：黑名单（BLACKLIST）与群体允许时段（TIME_WINDOW）。
+        DEFAULT_DENY 与 CARD_STATUS 为系统锚点规则，不在此处展示。
+      </div>
+
+      {% set wd = [('0','一'),('1','二'),('2','三'),('3','四'),('4','五'),('5','六'),('6','日')] %}
+
+      {% for p in points %}
+        <details class='rule-point'>
+          <summary>
+            【{{ p.access_point_id }}】{{ p.building_name }} - {{ p.point_name }}
+            <span class='muted' style='font-weight: normal;'>（管理单位：{{ p.unit_name }}）</span>
+          </summary>
+
+          <!-- 新增黑名单 -->
+          <div class='subcard'>
+            <h4>新增黑名单</h4>
+            <form method='post' action='/admin/access-rules' class='rule-form'>
+              <input type='hidden' name='op' value='create_blacklist'>
+              <input type='hidden' name='access_point_id' value='{{ p.access_point_id }}'>
+
+              <input class='name' name='rule_name' placeholder='规则名称（可选，例如：禁用某卡）'>
+              <input class='cardid' name='card_id' placeholder='card_id（必填）' required>
+
+              <select name='enabled'>
+                <option value='1' selected>启用</option>
+                <option value='0'>禁用</option>
+              </select>
+
+              <button class='btn' type='submit'>添加</button>
+            </form>
+            <div class='muted' style='margin-top: 6px;'>说明：黑名单规则会在判定中优先拒绝该卡在该门禁点的通行。</div>
+          </div>
+
+          <!-- 新增群体时段 -->
+          <div class='subcard'>
+            <h4>新增群体允许时段</h4>
+            <form method='post' action='/admin/access-rules' class='rule-form'>
+              <input type='hidden' name='op' value='create_time_window'>
+              <input type='hidden' name='access_point_id' value='{{ p.access_point_id }}'>
+
+              <input class='name' name='rule_name' placeholder='规则名称（可选，例如：工作日白天允许）'>
+
+              <select name='person_type'>
+                <option value='ALL' selected>身份：ALL</option>
+                <option value='STUDENT'>身份：STUDENT</option>
+                <option value='STAFF'>身份：STAFF</option>
+              </select>
+
+              <select name='unit_id' class='unit'>
+                <option value=''>单位：ALL</option>
+                {% for u in units %}
+                  <option value='{{ u.unit_id }}'>单位：{{ u.unit_name }}</option>
+                {% endfor %}
+              </select>
+
+              <select name='gender'>
+                <option value='ALL' selected>性别：ALL</option>
+                <option value='M'>性别：M</option>
+                <option value='F'>性别：F</option>
+              </select>
+
+              <select name='direction'>
+                <option value='BOTH' selected>方向：BOTH</option>
+                <option value='IN'>方向：IN</option>
+                <option value='OUT'>方向：OUT</option>
+              </select>
+
+              <span class='muted'>时间：</span>
+              <input type='time' name='start_time' required>
+              <span class='muted'>至</span>
+              <input type='time' name='end_time' required>
+
+              <span class='muted'>星期：</span>
+              <span class='days'>
+                {% for v, cn in wd %}
+                  <label><input type='checkbox' name='days' value='{{ v }}'>{{ cn }}</label>
+                {% endfor %}
+              </span>
+
+              <select name='enabled'>
+                <option value='1' selected>启用</option>
+                <option value='0'>禁用</option>
+              </select>
+
+              <button class='btn' type='submit'>添加</button>
+            </form>
+            <div class='muted' style='margin-top: 6px;'>说明：若跨日时段（例如 22:00-06:00），系统将按跨日窗口处理。</div>
+          </div>
+
+          <!-- 规则列表 -->
+          {% set rules = rules_by_point.get(p.access_point_id, []) if rules_by_point is defined else [] %}
+
+          <div class='row' style='margin-top: 10px;'>
+            <div class='muted'>已配置规则（仅显示 BLACKLIST / TIME_WINDOW）</div>
+
+            {% if rules|length == 0 %}
+              <div class='row muted'>该门禁点暂无规则。</div>
+            {% else %}
+              <div class='result-wrap' style='margin-top: 8px;'>
+                <table>
+                  <thead>
+                    <tr>
+                      <th class='nowrap'>ID</th>
+                      <th class='nowrap'>类型</th>
+                      <th class='nowrap'>启用</th>
+                      <th>规则内容</th>
+                      <th class='nowrap'>编辑</th>
+                      <th class='nowrap'>删除</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for r in rules %}
+                      <tr>
+                        <td class='nowrap'>{{ r.rule_id }}</td>
+                        <td class='nowrap'>{{ r.rule_type }}</td>
+                        <td class='nowrap'>{{ '是' if r.enabled==1 else '否' }}</td>
+
+                        <td>
+                          <div><strong>{{ r.rule_name }}</strong></div>
+
+                          {% if r.rule_type == 'BLACKLIST' %}
+                            <div class='muted'>card_id：{{ r.card_id }}</div>
+                          {% elif r.rule_type == 'TIME_WINDOW' %}
+                            <div class='muted'>
+                              身份：{{ r.person_type }}；
+                              单位：{{ r.unit_name if r.unit_name else 'ALL' }}；
+                              性别：{{ r.gender }}；
+                              方向：{{ r.direction }}
+                            </div>
+                            <div class='muted'>
+                              时段：{{ r.start_time }} - {{ r.end_time }}；
+                              days_mask={{ r.days_mask }}
+                            </div>
+                          {% endif %}
+                        </td>
+
+                        <td class='nowrap'>
+                          <details>
+                            <summary>展开编辑</summary>
+
+                            {% if r.rule_type == 'BLACKLIST' %}
+                              <form method='post' action='/admin/access-rules' class='rule-form' style='margin-top: 8px;'>
+                                <input type='hidden' name='op' value='update_blacklist'>
+                                <input type='hidden' name='access_point_id' value='{{ p.access_point_id }}'>
+                                <input type='hidden' name='rule_id' value='{{ r.rule_id }}'>
+
+                                <input class='name' name='rule_name' value='{{ r.rule_name }}'>
+                                <input class='cardid' name='card_id' value='{{ r.card_id }}' required>
+
+                                <select name='enabled'>
+                                  <option value='1' {% if r.enabled==1 %}selected{% endif %}>启用</option>
+                                  <option value='0' {% if r.enabled==0 %}selected{% endif %}>禁用</option>
+                                </select>
+
+                                <button class='btn' type='submit'>保存</button>
+                              </form>
+
+                            {% elif r.rule_type == 'TIME_WINDOW' %}
+                              <form method='post' action='/admin/access-rules' class='rule-form' style='margin-top: 8px;'>
+                                <input type='hidden' name='op' value='update_time_window'>
+                                <input type='hidden' name='access_point_id' value='{{ p.access_point_id }}'>
+                                <input type='hidden' name='rule_id' value='{{ r.rule_id }}'>
+
+                                <input class='name' name='rule_name' value='{{ r.rule_name }}'>
+
+                                <select name='person_type'>
+                                  <option value='ALL' {% if r.person_type=='ALL' %}selected{% endif %}>身份：ALL</option>
+                                  <option value='STUDENT' {% if r.person_type=='STUDENT' %}selected{% endif %}>身份：STUDENT</option>
+                                  <option value='STAFF' {% if r.person_type=='STAFF' %}selected{% endif %}>身份：STAFF</option>
+                                </select>
+
+                                <select name='unit_id' class='unit'>
+                                  <option value='' {% if not r.unit_id %}selected{% endif %}>单位：ALL</option>
+                                  {% for u in units %}
+                                    <option value='{{ u.unit_id }}' {% if r.unit_id==u.unit_id %}selected{% endif %}>单位：{{ u.unit_name }}</option>
+                                  {% endfor %}
+                                </select>
+
+                                <select name='gender'>
+                                  <option value='ALL' {% if r.gender=='ALL' %}selected{% endif %}>性别：ALL</option>
+                                  <option value='M' {% if r.gender=='M' %}selected{% endif %}>性别：M</option>
+                                  <option value='F' {% if r.gender=='F' %}selected{% endif %}>性别：F</option>
+                                </select>
+
+                                <select name='direction'>
+                                  <option value='BOTH' {% if r.direction=='BOTH' %}selected{% endif %}>方向：BOTH</option>
+                                  <option value='IN' {% if r.direction=='IN' %}selected{% endif %}>方向：IN</option>
+                                  <option value='OUT' {% if r.direction=='OUT' %}selected{% endif %}>方向：OUT</option>
+                                </select>
+
+                                <span class='muted'>时间：</span>
+                                <input type='time' name='start_time' value='{{ r.start_time }}' required>
+                                <span class='muted'>至</span>
+                                <input type='time' name='end_time' value='{{ r.end_time }}' required>
+
+                                <span class='muted'>星期：</span>
+                                <span class='days'>
+                                  {% set wd = [('0','一'),('1','二'),('2','三'),('3','四'),('4','五'),('5','六'),('6','日')] %}
+                                  {% for v, cn in wd %}
+                                    <label>
+                                      <input type='checkbox' name='days' value='{{ v }}'
+                                        {% if r.days_selected is defined and (v in r.days_selected) %}checked{% endif %}>
+                                      {{ cn }}
+                                    </label>
+                                  {% endfor %}
+                                </span>
+
+                                <select name='enabled'>
+                                  <option value='1' {% if r.enabled==1 %}selected{% endif %}>启用</option>
+                                  <option value='0' {% if r.enabled==0 %}selected{% endif %}>禁用</option>
+                                </select>
+
+                                <button class='btn' type='submit'>保存</button>
+                              </form>
+                            {% endif %}
+                          </details>
+                        </td>
+
+                        <td class='nowrap'>
+                          <form method='post' action='/admin/access-rules'
+                                onsubmit='return confirm("确认删除该规则？若已被通行记录引用将删除失败，建议改为禁用。");'>
+                            <input type='hidden' name='op' value='delete_rule'>
+                            <input type='hidden' name='access_point_id' value='{{ p.access_point_id }}'>
+                            <input type='hidden' name='rule_id' value='{{ r.rule_id }}'>
+                            <button class='btn danger' type='submit'>删除</button>
+                          </form>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class='row muted' style='margin-top: 8px;'>
+                提示：规则如已被 access_event 引用，将无法删除；请改为“禁用”。
+              </div>
+            {% endif %}
+          </div>
+        </details>
+      {% endfor %}
+    {% endif %}
+
+    <div class='row actions' style='margin-top: 14px;'>
+      <a class='btn' href='/admin'>返回控制台</a>
+    </div>
+  </div>
+</body>
+</html>

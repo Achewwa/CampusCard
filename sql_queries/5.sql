@@ -53,7 +53,3 @@ JOIN pay_range pr ON pr.d = bm.d AND pr.merchant_id = bm.merchant_id
 JOIN intel_cards ic ON ic.card_id = pr.card_id
 WHERE bm.rn = 1
 ORDER BY bm.d ASC, pr.txn_time ASC, pr.txn_id ASC;
-
-/*
-    无优化: 5ms
-*/

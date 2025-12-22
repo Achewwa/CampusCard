@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>个人信息</title>
+  <style>
+    .box { max-width: 760px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    label { display: inline-block; width: 120px; }
+    input { padding: 6px 8px; width: 320px; }
+    .section { border-top: 1px solid #ddd; margin-top: 16px; padding-top: 16px; }
+    .muted { color: #666; }
+    .btn { padding: 8px 12px; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>个人信息</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class='section'>
+          {% for cat, msg in messages %}
+            <div class='muted'>[{{ cat }}] {{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class='section'>
+      <h3>基本信息（不可修改）</h3>
+      {% if session.role == 'STUDENT' %}
+        <div class='row'><label>身份</label><span>学生</span></div>
+      {% endif %}
+      {% if session.role == 'STAFF' %}
+        <div class='row'><label>身份</label><span>教职工</span></div>
+      {% endif %}
+      <div class='row'><label>学号/工号</label><span>{{ profile.user_id }}</span></div>
+      <div class='row'><label>姓名</label><span>{{ profile.name }}</span></div>
+      {% if profile.gender == 'M' %}
+        <div class='row'><label>性别</label><span>男</span></div>
+      {% else %}
+        <div class='row'><label>性别</label><span>女</span></div>
+      {% endif %}
+      <div class='row'><label>学院/部门</label><span>{{ profile.unit_name }}</span></div>
+      {% if profile.grade %}
+        <div class='row'><label>年级</label><span>{{ profile.grade }}</span></div>
+      {% endif %}
+    </div>
+
+    <div class='section'>
+      <h3>联系方式（可修改）</h3>
+      <form method='post' action='{{ url_for("me.profile_update_contact") }}'>
+        <div class='row'>
+          <label for='phone'>电话</label>
+          <input id='phone' name='phone' value='{{ profile.phone or "" }}' maxlength='30'>
+        </div>
+        <div class='row'>
+          <label for='email'>邮箱</label>
+          <input id='email' name='email' value='{{ profile.email or "" }}' maxlength='100'>
+        </div>
+        <div class='row'>
+          <button class='btn' type='submit'>保存</button>
+        </div>
+      </form>
+      <div class='muted'>仅成功更新时会记录一次 update-profile 日志。</div>
+    </div>
+
+    <div class='section'>
+      <h3>修改密码</h3>
+      <form method='post' action='{{ url_for("me.profile_update_password") }}'>
+        <div class='row'>
+          <label for='old_password'>原密码</label>
+          <input id='old_password' name='old_password' type='password' autocomplete='current-password'>
+        </div>
+        <div class='row'>
+          <label for='new_password'>新密码</label>
+          <input id='new_password' name='new_password' type='password' autocomplete='new-password'>
+        </div>
+        <div class='row'>
+          <label for='new_password2'>确认新密码</label>
+          <input id='new_password2' name='new_password2' type='password' autocomplete='new-password'>
+        </div>
+        <div class='row'>
+          <button class='btn' type='submit'>更新密码</button>
+        </div>
+      </form>
+      <div class='muted'>密码更新成功后也记录一次 update-profile 日志。</div>
+    </div>
+
+  </div>
+  <p><a href='/'>返回主页</a></p>
+</body>
+</html>

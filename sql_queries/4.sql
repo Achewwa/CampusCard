@@ -4,7 +4,7 @@ WITH ap_counts AS (
         COUNT(*) AS cnt
     FROM access_event ae
     WHERE ae.event_time <= '2025-12-21 23:59:59'
-      AND ae.result = 'SUCCESS'
+      AND ae.decision = 'ALLOW'
     GROUP BY ae.access_point_id
 ),
 max_cnt AS (
@@ -19,7 +19,3 @@ FROM ap_counts apc
 JOIN max_cnt m ON apc.cnt = m.mx
 JOIN access_point ap ON ap.access_point_id = apc.access_point_id
 ORDER BY ap.unit_id ASC;
-
-/*
-    无优化: 4ms
-*/

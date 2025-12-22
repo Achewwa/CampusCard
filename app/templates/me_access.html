@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>模拟通行</title>
+  <style>
+    body { background: #fafafa; }
+    .box { max-width: 1000px; margin: 24px auto; padding: 16px; }
+    .card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; font-size: 13px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #eee; padding: 8px; }
+    th { background: #fafafa; font-weight: 500; font-size: 13px; }
+
+    .btn { padding: 6px 10px; margin-right: 6px; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #ddd; }
+    .flash.error { background: #fff3f3; border-color: #f3b1b1; }
+    .flash.success { background: #f2fff2; border-color: #b7e3b7; }
+  </style>
+</head>
+<body>
+<div class='box'>
+  <h2>模拟通行</h2>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for c, m in messages %}
+      <div class='flash {{ c }}'>{{ m }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <div class='card'>
+    <div class='row muted'>
+      当前时间：<span id='now'></span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>门禁点</th>
+          <th>所属建筑</th>
+          <th>管理单位</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in points %}
+        <tr>
+          <td>{{ p.point_name }}</td>
+          <td>{{ p.building_name }}</td>
+          <td>{{ p.manage_unit_name }}</td>
+          <td>
+            <form method='post' action='/me/access' style='display:inline;'>
+              <input type='hidden' name='access_point_id' value='{{ p.access_point_id }}'>
+              <input type='hidden' name='direction' value='IN'>
+              <button class='btn' type='submit'>进</button>
+            </form>
+            <form method='post' action='/me/access' style='display:inline;'>
+              <input type='hidden' name='access_point_id' value='{{ p.access_point_id }}'>
+              <input type='hidden' name='direction' value='OUT'>
+              <button class='btn' type='submit'>出</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class='row'>
+      <a class='btn' href='/'>返回主页</a>
+    </div>
+  </div>
+</div>
+
+<script>
+function updateTime() {
+  const now = new Date();
+  const s = now.getFullYear() + '-' +
+            String(now.getMonth()+1).padStart(2,'0') + '-' +
+            String(now.getDate()).padStart(2,'0') + ' ' +
+            String(now.getHours()).padStart(2,'0') + ':' +
+            String(now.getMinutes()).padStart(2,'0') + ':' +
+            String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('now').innerText = s;
+}
+updateTime();
+setInterval(updateTime, 1000);
+</script>
+</body>
+</html>

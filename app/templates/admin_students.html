@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>学生管理</title>
+  <style>
+    .box { max-width: 1200px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, select { padding: 6px 8px; }
+    .pager { margin-top: 12px; display: flex; gap: 10px; align-items: center; }
+    .right { margin-left: auto; }
+    a.btnlink { display: inline-block; padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; text-decoration: none; }
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+    .op-cell {
+        display: flex;
+        gap: 6px;              /* 按钮间距 */
+        justify-content: center;
+      }
+
+      .op-form {
+        margin: 0;             /* 去掉 form 默认上下 margin */
+      }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>学生管理</h2>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message|safe }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    <form class='row actions' method='get' action='/admin/students'>
+      <label for='unit_id'>学院：</label>
+      <select id='unit_id' name='unit_id'>
+        <option value=''>全部学院</option>
+        {% for u in units %}
+          <option value='{{ u.unit_id }}' {% if q_unit_id == u.unit_id %}selected{% endif %}>
+            {{ u.unit_name }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <label for='kw'>关键词：</label>
+      <input id='kw' name='kw' value='{{ q_kw }}' placeholder='学号精确 / 姓名模糊'>
+
+      <button class='btn' type='submit'>查询</button>
+
+      <span class='right'>
+        <a class='btnlink' href='/admin'>返回控制台</a>
+        <a class='btnlink' href='/'>返回主页</a>
+      </span>
+    </form>
+
+    <div class='row muted'>
+      总记录数：{{ total }}；每页 {{ per_page }} 条；第 {{ page }} 页 / 共 {{ total_pages }} 页
+    </div>
+
+    <div class='row actions'>
+      <!-- 先放占位：后面做新增/编辑/删除 -->
+      <a class='btnlink' href='/admin/students/create'>新增学生</a>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>学号</th>
+          <th>姓名</th>
+          <th>性别</th>
+          <th>学院</th>
+          <th>年级</th>
+          <th>电话</th>
+          <th>邮箱</th>
+          <th>注册时间</th>
+          <th>更新时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{{ r.student_id }}</td>
+            <td>{{ r.name }}</td>
+            <td>{% if r.gender == 'M' %}男{% elif r.gender == 'F' %}女{% else %}{{ r.gender }}{% endif %}</td>
+            <td>{{ r.unit_name }}</td>
+            <td>{{ r.grade }}</td>
+            <td>{{ r.phone }}</td>
+            <td>{{ r.email }}</td>
+            <td>{{ r.created_at }}</td>
+            <td>{{ r.updated_at }}</td>
+            <td>
+              <div class='op-cell'>
+                <form method='get'
+                      action='/admin/students/{{ r.student_id }}/edit'
+                      class='op-form'>
+                  <button class='btn' type='submit'>编辑</button>
+                </form>
+
+                <form method='post'
+                      action='/admin/students/{{ r.student_id }}/delete'
+                      class='op-form'
+                      onsubmit="return confirm('确认删除学生 {{ r.student_id }}（{{ r.name }}）？该操作不可恢复。');">
+                  <button class='btn' type='submit'>删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        {% if not rows %}
+          <tr><td colspan='10' class='muted'>无数据</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    {% if total_pages > 1 %}
+      <div class='pager'>
+        <!-- 上一页 -->
+        <form method='get' action='/admin/students'>
+          {% if q_unit_id is not none %}
+            <input type='hidden' name='unit_id' value='{{ q_unit_id }}'>
+          {% endif %}
+          {% if q_kw %}
+            <input type='hidden' name='kw' value='{{ q_kw }}'>
+          {% endif %}
+          <input type='hidden' name='page' value='{{ page - 1 }}'>
+          <button class='btn' type='submit' {% if page <= 1 %}disabled{% endif %}>上一页</button>
+        </form>
+
+        <!-- 下一页 -->
+        <form method='get' action='/admin/students'>
+          {% if q_unit_id is not none %}
+            <input type='hidden' name='unit_id' value='{{ q_unit_id }}'>
+          {% endif %}
+          {% if q_kw %}
+            <input type='hidden' name='kw' value='{{ q_kw }}'>
+          {% endif %}
+          <input type='hidden' name='page' value='{{ page + 1 }}'>
+          <button class='btn' type='submit' {% if page >= total_pages %}disabled{% endif %}>下一页</button>
+        </form>
+
+        <span class='muted'>第 {{ page }} 页 / 共 {{ total_pages }} 页</span>
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>

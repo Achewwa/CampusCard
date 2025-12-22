@@ -10,7 +10,7 @@ rm -rf MapReduce/out_2a MapReduce/out_2b
 # Job A
 hadoop jar "$HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-"*.jar \
   -files MapReduce/mapper2a.py,MapReduce/reducer2a.py \
-  -input MapReduce/user_operation_log.txt \
+  -input app/logs/user_operation_log.txt \
   -output MapReduce/out_2a \
   -mapper "python3 mapper2a.py" \
   -reducer "python3 reducer2a.py"

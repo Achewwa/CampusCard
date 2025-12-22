@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>编辑教职工</title>
+  <style>
+    .box { max-width: 800px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    label { display: inline-block; width: 100px; }
+    input, select { padding: 6px 8px; width: 280px; }
+    input[readonly] { background: #f6f6f6; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>编辑教职工</h2>
+    <div class='row muted'>工号为主键，不可修改。</div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method='post' action='/admin/staff/{{ row.staff_id }}/edit'>
+      <div class='row'>
+        <label for='staff_id'>工号：</label>
+        <input id='staff_id' value='{{ row.staff_id }}' readonly>
+      </div>
+
+      <div class='row'>
+        <label for='name'>姓名：</label>
+        <input id='name' name='name' value='{{ row.name }}' required>
+      </div>
+
+      <div class='row'>
+        <label for='gender'>性别：</label>
+        <select id='gender' name='gender' required>
+          <option value='M' {% if row.gender == 'M' %}selected{% endif %}>男</option>
+          <option value='F' {% if row.gender == 'F' %}selected{% endif %}>女</option>
+        </select>
+      </div>
+
+      <div class='row'>
+        <label for='id_number'>身份证号：</label>
+        <input id='id_number' name='id_number' value='{{ row.id_number }}' required>
+      </div>
+
+      <div class='row'>
+        <label for='unit_id'>单位：</label>
+        <select id='unit_id' name='unit_id' required>
+          {% for u in units %}
+            <option value='{{ u.unit_id }}' {% if row.unit_id == u.unit_id %}selected{% endif %}>{{ u.unit_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class='row'>
+        <label for='phone'>电话：</label>
+        <input id='phone' name='phone' value='{{ row.phone or "" }}' placeholder='可选'>
+      </div>
+
+      <div class='row'>
+        <label for='email'>邮箱：</label>
+        <input id='email' name='email' value='{{ row.email or "" }}' placeholder='可选'>
+      </div>
+
+      <div class='row muted'>注册时间：{{ row.created_at }}；更新时间：{{ row.updated_at }}</div>
+
+      <div class='row actions'>
+        <button class='btn' type='submit'>保存</button>
+        <a class='btn' href='/admin/staff'>返回教职工列表</a>
+        <a class='btn' href='/admin'>返回控制台</a>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

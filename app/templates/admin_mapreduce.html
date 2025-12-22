@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>MapReduce 应用</title>
+  <style>
+    .box { max-width: 1180px; margin: 18px auto; padding: 12px; }
+    .row { margin: 8px 0; }
+    .muted { color: #666; font-size: 13px; line-height: 1.5; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .panel { border: 1px solid #eee; border-radius: 8px; padding: 10px; background: #fff; margin: 10px 0; }
+    .panel h3 { margin: 6px 0 8px; font-size: 16px; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+
+    .job { border: 1px solid #eee; border-radius: 8px; padding: 10px; background: #fff; }
+    .job-title { font-weight: 700; margin-bottom: 6px; }
+    .job-desc { font-size: 13px; line-height: 1.5; color: #333; }
+    .job-meta { font-size: 12px; color: #666; margin-top: 6px; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+    .flash.danger { border-color: #f3b1b1; background: #fff3f3; }
+
+    pre { background: #fafafa; border: 1px solid #eee; padding: 10px; border-radius: 6px; overflow: auto; font-size: 12px; line-height: 1.4; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border: 1px solid #eee; padding: 6px 8px; vertical-align: top; }
+    th { background: #fafafa; text-align: left; white-space: nowrap; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+
+    .job { 
+        border: 1px solid #eee; border-radius: 8px; padding: 10px; background: #fff;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        }
+
+    .job-actions { margin-top: auto; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2 style='margin: 6px 0 10px;'>MapReduce 应用</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class='panel'>
+      <h3>任务说明</h3>
+      <div class='row muted'>
+        通过按钮运行 MapReduce/run1.sh 与 MapReduce/run2.sh，并从 out_1/part-00000 与 out_2b/part-00000 读取结果展示。
+      </div>
+
+      <div class='grid'>
+        <div class='row actions job-actions' style='margin-top: 10px;'>
+          <div class='job-title'>任务 1：操作类型总数量（2025-12-14 ~ 2025-12-21 含）</div>
+          <div class='job-desc'>
+            查询 2025 年 12 月 14 日到 21 日（含）期间，每种访问操作的总数量并展示查询结果。
+          </div>
+          <div class='job-meta'>运行：MapReduce/run1.sh；读取：MapReduce/out_1/part-00000</div>
+          <div class='row actions' style='margin-top: 10px;'>
+            <form method='post' action='/admin/mapreduce'>
+              <input type='hidden' name='job' value='1'>
+              <button class='btn' type='submit'>运行任务 1</button>
+            </form>
+          </div>
+        </div>
+
+        <div class='row actions job-actions' style='margin-top: 10px;'>
+          <div class='job-title'>任务 2：Top10 用户各操作数量（2025-12-14 ~ 2025-12-21 含）</div>
+          <div class='job-desc'>
+            查询 2025 年 12 月 14 日到 21 日（含）期间，每位用户进行每种操作的数量，展示总操作数排名前十的用户所进行每种操作的数量。
+          </div>
+          <div class='job-meta'>运行：MapReduce/run2.sh；读取：MapReduce/out_2b/part-00000</div>
+          <div class='row actions' style='margin-top: 10px;'>
+            <form method='post' action='/admin/mapreduce'>
+              <input type='hidden' name='job' value='2'>
+              <button class='btn' type='submit'>运行任务 2</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class='panel'>
+      <h3>结果展示</h3>
+      {% if not out_parsed %}
+        <div class='row muted'>请先运行任务。</div>
+      {% else %}
+        <div class='row muted'>当前任务：{{ job }}；读取文件：{{ out_path }}</div>
+
+        {% if out_parsed.kind == 'kv' %}
+          <div class='table-wrap'>
+            <table>
+              <thead>
+                <tr>
+                  <th>operation_type</th>
+                  <th>count</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in out_parsed.rows %}
+                  <tr>
+                    <td>{{ r[0] }}</td>
+                    <td>{{ r[1] }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% elif out_parsed.kind == 'tsv_with_header' %}
+          <div class='table-wrap'>
+            <table>
+              <thead>
+                <tr>
+                  {% for h in out_parsed.headers %}
+                    <th>{{ h }}</th>
+                  {% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in out_parsed.rows %}
+                  <tr>
+                    {% for cell in r %}
+                      <td>{{ cell }}</td>
+                    {% endfor %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          
+        {% else %}
+          <div class='row muted'>输出为空。</div>
+        {% endif %}
+
+        <details style='margin-top: 10px;'>
+          <summary>查看原始输出文件内容</summary>
+          <pre>{{ out_raw }}</pre>
+        </details>
+      {% endif %}
+    </div>
+
+    <div class='panel'>
+      <h3>脚本运行日志</h3>
+      {% if script_stdout or script_stderr %}
+        {% if script_stdout %}
+          <details open>
+            <summary>stdout</summary>
+            <pre>{{ script_stdout }}</pre>
+          </details>
+        {% endif %}
+        {% if script_stderr %}
+          <details>
+            <summary>stderr</summary>
+            <pre>{{ script_stderr }}</pre>
+          </details>
+        {% endif %}
+      {% else %}
+        <div class='row muted'>尚未运行任务，或脚本无输出。</div>
+      {% endif %}
+    </div>
+
+    <div class='row actions' style='margin-top: 12px;'>
+      <a class='btn' href='/admin'>返回控制台</a>
+    </div>
+  </div>
+</body>
+</html>

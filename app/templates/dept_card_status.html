@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>学生卡片状态修改</title>
+  <style>
+    .box { max-width: 1100px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; }
+    .muted { color: #666; }
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input { padding: 6px 8px; }
+    select { padding: 6px 8px; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>本学院学生卡片状态修改</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class='row'>
+          {% for cat, msg in messages %}
+            <div class='muted'>[{{ cat }}] {{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class='row actions'>
+      <form method='get' action='{{ url_for("dept.card_status_page") }}'>
+        <label for='student_id'>按学号查询：</label>
+        <input id='student_id' name='student_id' value='{{ student_id }}' placeholder='student_id'>
+        <button class='btn' type='submit'>查询</button>
+      </form>
+
+      <form method='get' action='{{ url_for("dept.card_status_page") }}'>
+        <label for='card_id'>按卡号查询：</label>
+        <input id='card_id' name='card_id' value='{{ card_id }}' placeholder='card_id'>
+        <button class='btn' type='submit'>查询</button>
+      </form>
+
+      <a class='btn' href='/'>返回主页</a>
+    </div>
+
+    {% if msg %}
+      <div class='row muted'>{{ msg }}</div>
+    {% endif %}
+
+    {% if student %}
+      <h3>学生信息</h3>
+      <div class='row'>学号：{{ student.student_id }}；姓名：{{ student.name }}</div>
+
+      <h3>该生绑定的卡片</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>卡号</th>
+            <th>状态</th>
+            <th>开户时间</th>
+            <th>钱包余额</th>
+            <th>补贴余额</th>
+            <th>修改状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in cards %}
+            <tr>
+              <td>{{ c.card_id }}</td>
+              <td>{{ c.status }}</td>
+              <td>{{ c.open_time }}</td>
+              <td>{{ c.wallet_balance }}</td>
+              <td>{{ c.subsidy_balance }}</td>
+              <td>
+                <form method='post' action='{{ url_for("dept.card_status_update") }}' class='actions'>
+                  <input type='hidden' name='card_id' value='{{ c.card_id }}'>
+                  <input type='hidden' name='back_student_id' value='{{ student.student_id }}'>
+                  <select name='new_status'>
+                    {% for st in statuses %}
+                      <option value='{{ st }}' {% if st == c.status %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                  </select>
+                  <button class='btn' type='submit'>保存</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          {% if not cards %}
+            <tr><td colspan='6' class='muted'>该学生暂无绑定卡片。</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    {% endif %}
+
+    {% if card_detail %}
+      <h3>卡片信息（按卡号查询）</h3>
+      <div class='row'>
+        卡号：{{ card_detail.card_id }}；
+        状态：{{ card_detail.status }}；
+        绑定学生：{{ card_detail.student_name }}（{{ card_detail.student_id }}）
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>开户时间</th>
+            <th>钱包余额</th>
+            <th>补贴余额</th>
+            <th>修改状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{{ card_detail.open_time }}</td>
+            <td>{{ card_detail.wallet_balance }}</td>
+            <td>{{ card_detail.subsidy_balance }}</td>
+            <td>
+              <form method='post' action='{{ url_for("dept.card_status_update") }}' class='actions'>
+                <input type='hidden' name='card_id' value='{{ card_detail.card_id }}'>
+                <input type='hidden' name='back_card_id' value='{{ card_detail.card_id }}'>
+                <select name='new_status'>
+                  {% for st in statuses %}
+                    <option value='{{ st }}' {% if st == card_detail.status %}selected{% endif %}>{{ st }}</option>
+                  {% endfor %}
+                </select>
+                <button class='btn' type='submit'>保存</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    {% endif %}
+
+    <div class='row muted'>
+      说明：仅允许修改“本学院学生”绑定的卡片；更新成功会记录 update-card 日志。
+    </div>
+
+  </div>
+</body>
+</html>

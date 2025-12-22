@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>自由查询（只读 SELECT）</title>
+  <style>
+    /* 关键：整体不要居中，往左靠，给右侧更多实际可用空间 */
+    .box {
+      max-width: 1280px;          
+      margin: 18px auto;         
+      padding: 12px 16px;
+      transform: translateX(20px); 
+    }
+
+    .row { margin: 8px 0; }
+    .muted { color: #666; font-size: 13px; line-height: 1.5; }
+
+    input, select, textarea { padding: 6px 8px; width: 100%; box-sizing: border-box; }
+    textarea {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      max-height: 260px;
+    }
+
+    .btn { padding: 6px 10px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .flash { margin: 10px 0; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .flash.error { border-color: #f3b1b1; background: #fff3f3; }
+    .flash.success { border-color: #b7e3b7; background: #f2fff2; }
+    .flash.info { border-color: #c9d7ff; background: #f4f7ff; }
+    .flash.danger { border-color: #f3b1b1; background: #fff3f3; }
+
+    /* 关键：右侧给更多宽度，但别夸张 */
+    .grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .panel { border: 1px solid #eee; border-radius: 8px; padding: 10px; background: #fff; }
+    .panel h3 { margin: 6px 0 8px; font-size: 16px; }
+
+    .preset { border: 1px solid #eee; border-radius: 8px; padding: 8px; margin: 8px 0; }
+    .preset-title { font-weight: 600; font-size: 14px; }
+    .preset-desc { color: #444; margin-top: 4px; font-size: 13px; line-height: 1.45; }
+    .preset.active { border-color: #c9d7ff; background: #f4f7ff; }
+
+    details { margin-top: 6px; }
+    pre {
+      background: #fafafa; border: 1px solid #eee;
+      padding: 8px; border-radius: 6px; overflow: auto;
+      font-size: 12px; line-height: 1.4;
+      max-height: 220px;
+      white-space: pre;
+    }
+
+    .result-wrap {
+      overflow-x: auto !important;
+      border: 1px solid #eee;
+      border-radius: 6px;
+    }
+
+    .result-wrap table {
+      width: max-content !important;
+      min-width: 100% !important;
+      border-collapse: collapse;
+    }
+
+    .result-wrap th {
+      font-weight: 500;        
+      font-size: 12.5px;       
+      color: #333;
+      background: #fafafa;
+    }
+    .result-wrap td {
+      white-space: nowrap !important;
+      text-align: center;      /* 水平居中 */
+      vertical-align: middle;  /* 垂直居中 */
+    }
+    /* 右侧独立滚动，避免页面变胖 */
+    .right-scroll {
+      max-height: calc(100vh - 170px);
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .grid > .panel { min-width: 0; }
+    .right-scroll { min-width: 0; }
+    .result-wrap { max-width: 100%; }
+    pre { max-width: 100%; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2 style='margin: 6px 0 10px;'>自由查询（只读 SELECT）</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class='flash {{ category }}'>{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class='row muted'>
+      仅允许执行 SELECT（或 WITH ... SELECT）查询；不允许 INSERT/UPDATE/DELETE/DDL；结果默认最多展示前 200 行。
+    </div>
+
+    <div class='grid'>
+      <!-- 左：输入 + 结果 -->
+      <div class='panel'>
+        <h3>输入 SELECT 查询</h3>
+
+        <form method='post' action='/admin/query'>
+          <div class='row'>
+            <textarea name='sql_text' rows='9' placeholder='在此输入 SELECT / WITH ... SELECT SQL' required>{{ sql_text }}</textarea>
+          </div>
+          <div class='row actions'>
+            <button class='btn' type='submit'>执行 SQL</button>
+            <a class='btn' href='/admin'>返回控制台</a>
+          </div>
+        </form>
+
+        <h3 style='margin-top: 14px;'>查询结果</h3>
+
+        {% if result is none %}
+          <div class='row muted'>尚未执行查询，或执行失败。</div>
+        {% else %}
+          {% if result.columns|length == 0 %}
+            <div class='row muted'>查询成功，但返回 0 行。</div>
+          {% else %}
+            <div class='row muted'>
+              共展示 {{ result.rows|length }} 行{% if result.truncated %}（已截断）{% endif %}。表格可横向拖动查看完整列。
+            </div>
+
+            <div class='result-wrap'>
+              <table>
+                <thead>
+                  <tr>
+                    {% for c in result.columns %}
+                      <th>{{ c }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for r in result.rows %}
+                    <tr>
+                      {% for c in result.columns %}
+                        <td>{{ r[c] }}</td>
+                      {% endfor %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      <!-- 右：预设（执行后不自动展开 SQL，只高亮） -->
+      <div class='panel'>
+        <h3>预设复杂查询（作业 1~7）</h3>
+        <div class='row muted'>点击“查看 SQL”预览；点击“执行”直接运行。执行后仅高亮对应查询，不自动展开。</div>
+
+        <div class='right-scroll'>
+          {% for p in presets %}
+            <div class='preset {% if selected_preset_id == p.id %}active{% endif %}'>
+              <div class='preset-title'>{{ p.id }}. {{ p.title }}</div>
+              <div class='preset-desc'>{{ p.desc }}</div>
+
+              <details>
+                <summary>查看 SQL</summary>
+                <pre>{{ preset_sql_map[p.id] }}</pre>
+              </details>
+
+              <form method='post' action='/admin/query'>
+                <input type='hidden' name='preset_id' value='{{ p.id }}'>
+                <div class='row actions' style='margin-top: 6px;'>
+                  <button class='btn' type='submit'>执行该查询</button>
+                </div>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class='row actions' style='margin-top: 12px;'>
+      <a class='btn' href='/admin'>返回控制台</a>
+    </div>
+  </div>
+</body>
+</html>

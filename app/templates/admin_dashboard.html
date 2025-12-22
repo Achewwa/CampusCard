@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>管理员控制台</title>
+  <style>
+    .box { max-width: 900px; margin: 24px auto; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; }
+    ul { padding-left: 18px; }
+    .btn { padding: 6px 10px; }
+    .card { border: 1px solid #ddd; border-radius: 6px; padding: 12px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2>管理员控制台</h2>
+
+    <div class='card'>
+      <div class='row'><span class='muted'>管理员：</span>{{ display_name }}（{{ user_id }}）</div>
+      <div class='row'><span class='muted'>单位：</span>{{ unit_id }}</div>
+      <div class='row muted'>说明：本模块用于系统级维护与管理操作。</div>
+    </div>
+
+    <div class='card'>
+      <h3>管理功能</h3>
+      <ul>
+        <li><a href='/admin/students'>学生管理</a></li>
+        <li><a href='/admin/staff'>教职工管理</a></li>
+        <li><a href='/admin/cards'>卡片管理</a></li>
+        <li><a href='/admin/units'>学院/单位管理</a></li>
+        <li><a href='/admin/access-points'>门禁点管理</a></li>
+        <li><a href='/admin/merchants'>商户管理</a></li>
+        <li><a href='/admin/query'>自由查询（只读 SELECT）</a></li>
+        <li><a href='/admin/mapreduce'>MapReduce应用</a></li>
+      </ul>
+      
+    </div>
+
+    <div class='row'>
+      <a class='btn' href='/'>返回主页</a>
+    </div>
+  </div>
+</body>
+</html>

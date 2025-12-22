@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang='zh'>
+<head>
+  <meta charset='utf-8'>
+  <title>余额查询</title>
+  <style>
+    body { background: #fafafa; }
+    .box { max-width: 860px; margin: 24px auto; padding: 16px; }
+    .card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 16px; }
+    .row { margin: 10px 0; }
+    .muted { color: #666; font-size: 13px; line-height: 1.5; }
+    .kvs { display: grid; grid-template-columns: 120px 1fr; row-gap: 10px; column-gap: 12px; margin-top: 12px; }
+    .k { color: #666; }
+    .v { color: #111; }
+    .tag { display: inline-block; padding: 2px 8px; border: 1px solid #eee; border-radius: 999px; background: #fafafa; font-size: 12px; color: #444; }
+    .btn { padding: 8px 12px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class='box'>
+    <h2 style='margin: 0 0 10px;'>余额查询</h2>
+
+    <div class='card'>
+      <div class='row muted'>展示当前绑定的 ACTIVE 卡余额信息。</div>
+
+      <div class='kvs'>
+        <div class='k'>卡号</div>
+        <div class='v'>{{ data.card_id }}</div>
+
+        <div class='k'>卡状态</div>
+        <div class='v'>
+          {{ data.status }}
+          <span class='tag' style='margin-left: 8px;'>{{ data.status }}</span>
+        </div>
+
+        <div class='k'>钱包余额</div>
+        <div class='v'>{{ data.wallet_balance }}</div>
+
+        <div class='k'>补贴余额</div>
+        <div class='v'>{{ data.subsidy_balance }}</div>
+      </div>
+
+      <div class='actions'>
+        <a class='btn' href='/'>返回主页</a>
+        <a class='btn' href='/me/txns'>查看流水</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

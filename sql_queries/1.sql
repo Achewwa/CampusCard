@@ -26,7 +26,7 @@ latest_time AS (
     FROM student_cards sc
     JOIN access_event ae
       ON ae.card_id = sc.card_id
-     AND ae.result = 'SUCCESS'
+     AND ae.decision = 'ALLOW'
     GROUP BY sc.student_id
 ),
 latest_access AS (
@@ -38,7 +38,7 @@ latest_access AS (
     JOIN student_cards sc ON sc.student_id = lt.student_id
     JOIN access_event ae
       ON ae.card_id = sc.card_id
-     AND ae.result = 'SUCCESS'
+     AND ae.decision = 'ALLOW'
      AND ae.event_time = lt.last_arrival_time
 )
 SELECT
@@ -57,8 +57,4 @@ LEFT JOIN latest_access la ON la.student_id = ts.student_id
 LEFT JOIN access_point ap ON ap.access_point_id = la.access_point_id
 LEFT JOIN building b ON b.building_id = ap.building_id
 LEFT JOIN unit u ON u.unit_id = ap.unit_id
-ORDER BY ts.student_id;
-
-/*
-    无优化: 29ms
-*/
+ORDER BY ts.student_id

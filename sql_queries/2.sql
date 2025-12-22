@@ -61,7 +61,3 @@ FROM person_avg pa
 JOIN overall_avg oa ON pa.avg_per_person < oa.avg_all
 LEFT JOIN unit u ON u.unit_id = pa.unit_id
 ORDER BY pa.avg_per_person DESC;
- 
- /*
-    无优化: 22ms
- */

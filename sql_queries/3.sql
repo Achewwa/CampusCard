@@ -57,8 +57,3 @@ JOIN person_cards pc
 ORDER BY
     t.pay_count DESC,
     pc.name ASC;
-
-/*
-    无优化: 6ms
-    
-*/

@@ -23,7 +23,7 @@ night_events AS (
     FROM cs_cards cc
     JOIN access_event ae ON ae.card_id = cc.card_id
     JOIN lab2_points lp ON lp.access_point_id = ae.access_point_id
-    WHERE ae.result = 'SUCCESS'
+    WHERE ae.decision = 'ALLOW'
       AND (
             TIME(ae.event_time) >= '22:00:00'
          OR TIME(ae.event_time) <  '06:00:00'

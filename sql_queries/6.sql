@@ -44,7 +44,3 @@ JOIN person_base pb
   ON pb.person_type = pd.person_type AND pb.person_id = pd.person_id
 JOIN unit u ON u.unit_id = pb.unit_id
 ORDER BY pd.pay_cnt DESC, pb.name ASC, pd.d ASC;
-
-/*
-    无优化: 5ms
-*/
